@@ -1472,6 +1472,8 @@ function vOrganigrama() {
     '<p class="peq" style="margin:8px 0 0;color:#9A6B00">Vista previa: el envío al Organigrama está desactivado para no modificar esa app; se conecta solo cuando el Ing. Omar lo indique.</p></div>';
 }
 async function enviarOrganigrama(mes, silencioso) {
+  // Noviembre 2026 (y anteriores) fue mes de prueba: el preventivo empieza a calificar en DICIEMBRE 2026 (indicación del Ing. Omar 2026-11-30).
+  if (mes < '2026-12') { if (!silencioso) toast('Noviembre 2026 fue mes de prueba: el preventivo empieza a calificar en diciembre.'); return; }
   if (window.DEMO || typeof firebase === 'undefined') { if (!silencioso) toast('En modo prueba no se envía al Organigrama.'); return; }
   try {
     const fs = firebase.firestore(), g = await fs.doc('apps/organigrama/config/general').get(), gente = (g.exists && g.data().personal) || [];
