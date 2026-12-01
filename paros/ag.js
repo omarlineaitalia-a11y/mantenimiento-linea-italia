@@ -44,7 +44,10 @@ const agUbicaciones = () => {
   return [...s].sort((a, b) => a.localeCompare(b, 'es'));
 };
 const agPrioTag = p => p === 'urgente' ? ' · <span class="tag bad">URGENTE</span>' : p === 'alta' ? ' · <span class="tag bad">prioridad alta</span>' : '';
-const esGral = p => !!p && p.r === 'general';   // administrador general: puede liberar y cerrar cualquier solicitud
+// administrador general: puede ver, liberar y cerrar CUALQUIER solicitud (rol "general" o, por nómina, Ing. Omar 4781, Jasso 1162 y Adrián 3626)
+const AG_GRAL_NOM = ['4781', '1162', '3626'];
+const esGral = p => !!p && (p.r === 'general' || AG_GRAL_NOM.includes(String(p.nomina || '')));
+const esSolic = (p, r) => !!p && !!r && String(p.nomina || '') === String((r.sol && r.sol.nom) || '');   // quien levantó la solicitud
 const esMttoAdm = p =>!!p && (esAdm(p) || p.r === 'mtto' || depDe(p) === 'mtto');
 // los requerimientos (proyectos con compra de material) no son urgentes: no lanzan la alarma verde esmeralda
 const agEsp = () => S.agReq.filter(r => r.estado === 'espera' && !r.req).sort((a, b) => (a.t0 || '').localeCompare(b.t0 || ''));
@@ -148,7 +151,7 @@ function agAvance(r){
   return '<div class="agAv">' + P.map((t, i) => '<span class="' + (i < n ? 'ok' : i === n ? 'now' : '') + '"><i>' + (i < n ? '✓' : i + 1) + '</i>' + t + '</span>').join('') + '</div>';
 }
 function agUsuario(){
-  const p = S.sesion, adm = !!p && esAdm(p);
+  const p = S.sesion, adm = !!p && esGral(p);
   const mias = !p ? [] : S.agReq.filter(r => adm || r.sol?.nom === p.nomina);
   const abiertas = mias.filter(r => r.estado !== 'cerrada'), porLiberar = mias.filter(r => r.estado === 'terminada');
   S.agModo = S.agModo || 'falla';
@@ -161,7 +164,7 @@ function agUsuario(){
       '<button type="button" class="agOp req' + (S.agModo === 'req' ? ' on' : '') + '" data-agmodo="req"><div class="agOpI">' + agIlu('ag') + '</div><div><b>📐 Pedir un requerimiento</b><span>Proyecto, mejora o algo nuevo que <b>necesita comprar material</b>. Lleva croquis en foto y fecha.</span><small>se planea con más tiempo</small></div></button>' +
     '</div>' +
     '<div id="agFormU"></div>' +
-    (porLiberar.length ? '<div class="box agConf"><h3>✅ Trabajos terminados · confírmalos con tu nómina · ' + porLiberar.length + '</h3>' + porLiberar.map(r => '<div class="kbi" style="border-left-color:var(--ok)"><div class="h"><span><b style="color:var(--fg)">' + esc(r.eqN) + '</b> · 📍 ' + esc(r.ubic || '') + '</span></div><div>📝 ' + esc(r.desc || '') + '</div><div><b>Solución:</b> ' + esc(r.solucion || '') + ' <span class="foot">· 🧰 ' + esc((r.tecFin || r.tec)?.n || '') + '</span></div>' + (p && esMttoAdm(p) && !esGral(p) ? '<p class="foot">Lo libera quien solicitó (' + esc(r.sol?.n || '') + ') con su nómina.</p>' : '<div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="ok" data-agacc="calificar" data-id="' + r.id + '" style="font-size:17px;padding:12px 20px">✅ Quedó bien · liberar</button><button type="button" class="danger" data-agacc="continua" data-id="' + r.id + '" style="font-size:17px;padding:12px 20px">🔁 Sigue fallando</button></div>') + '</div>').join('') + '</div>' : '') +
+    (porLiberar.length ? '<div class="box agConf"><h3>✅ Trabajos terminados · confírmalos con tu nómina · ' + porLiberar.length + '</h3>' + porLiberar.map(r => '<div class="kbi" style="border-left-color:var(--ok)"><div class="h"><span><b style="color:var(--fg)">' + esc(r.eqN) + '</b> · 📍 ' + esc(r.ubic || '') + '</span></div><div>📝 ' + esc(r.desc || '') + '</div><div><b>Solución:</b> ' + esc(r.solucion || '') + ' <span class="foot">· 🧰 ' + esc((r.tecFin || r.tec)?.n || '') + '</span></div>' + (p && !esSolic(p, r) && !esGral(p) ? '<p class="foot">Lo libera quien solicitó (' + esc(r.sol?.n || '') + ') con su nómina.</p>' : '<div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="ok" data-agacc="calificar" data-id="' + r.id + '" style="font-size:17px;padding:12px 20px">✅ Quedó bien · liberar</button><button type="button" class="danger" data-agacc="continua" data-id="' + r.id + '" style="font-size:17px;padding:12px 20px">🔁 Sigue fallando</button></div>') + '</div>').join('') + '</div>' : '') +
     '<div class="box"><h3>' + (adm ? '📋 Todas las solicitudes abiertas (administrador)' : '📋 Mis solicitudes') + ' · ' + abiertas.length + '</h3>' +
     (!p ? '<p class="foot">Entra con tu nómina (👤 Entrar) para ver tus solicitudes y liberar trabajos.</p>' : abiertas.length ? '<div class="agMias">' + abiertas.map(tarj).join('') + '</div>' : '<p class="foot">No tienes solicitudes abiertas. 👍</p>') + '</div>';
   (S.agModo === 'req' ? agFormReq : agFormulario)($('agFormU'));
@@ -447,7 +450,7 @@ function agDetalle(r){
   if (tecOk && r.estado === 'proceso') { b.push('<button class="ok" data-agacc="terminar" data-id="' + r.id + '">✅ Terminada</button>'); b.push('<button class="warn" data-agacc="pendiente" data-id="' + r.id + '">⏳ Dejar pendiente</button>'); }
   if (tecOk && r.estado === 'pendiente') { b.push('<button class="primary" data-agacc="reanudar" data-id="' + r.id + '">▶ Reanudar</button>'); b.push('<button class="warn" data-agacc="pendiente" data-id="' + r.id + '">✏ Actualizar pendiente / materiales</button>'); b.push('<button class="ok" data-agacc="terminar" data-id="' + r.id + '">✅ Terminada</button>'); }
   // liberar: solo quien solicitó; mantenimiento (y administradores) no ven este botón
-  if (r.estado === 'terminada' && (!(S.sesion && esMttoAdm(S.sesion)) || esGral(S.sesion))) { b.push('<button class="ok" data-agacc="calificar" data-id="' + r.id + '">✅ Liberar trabajo realizado (quien solicitó o admin. general)</button>'); b.push('<button class="danger" data-agacc="continua" data-id="' + r.id + '">🔁 Continúa la falla</button>'); }
+  if (r.estado === 'terminada' && (!S.sesion || esSolic(S.sesion, r) || esGral(S.sesion))) { b.push('<button class="ok" data-agacc="calificar" data-id="' + r.id + '">✅ Liberar trabajo realizado (quien solicitó o admin. general)</button>'); b.push('<button class="danger" data-agacc="continua" data-id="' + r.id + '">🔁 Continúa la falla</button>'); }
   // el administrador general puede cerrar cualquier solicitud abierta (con motivo)
   if (esGral(S.sesion) && r.estado !== 'cerrada') b.push('<button type="button" data-agacc="cerrar" data-id="' + r.id + '" style="background:#37474F;border-color:#37474F;color:#fff">🔒 Cerrar solicitud (admin. general)</button>');
   const mats = (r.mats || []);
@@ -515,8 +518,8 @@ async function agTerminar(r){
 // vuelve a "esperando técnico" con alarma verde esmeralda nueva; lo anterior queda guardado en "ciclos"
 // 🔒 cierre directo por el administrador general (cualquier estatus): queda registrado quién, cuándo y por qué
 async function agCerrarAdm(r){
-  const p = await pedirNomina('Cerrar solicitud · ' + r.eqN, 'config', 'Nómina del administrador general'); if (!p) return;
-  if (p.r !== 'general') { cerrarModal(); toast('Solo el administrador general puede cerrar solicitudes.'); return; }
+  const p = await pedirNomina('Cerrar solicitud · ' + r.eqN, 'agcal', 'Nómina del administrador general'); if (!p) return;
+  if (!esGral(p)) { cerrarModal(); toast('Solo los administradores generales (Ing. Omar, Jasso, Adrián) pueden cerrar solicitudes de otros.'); return; }
   abrirModal('<div class="mhead" style="background:#37474F;color:#fff"><div><h2>🔒 Cerrar solicitud · ' + esc(r.eqN) + '</h2><p>' + esc(p.n) + ' · estatus actual: ' + esc(AG_EST[r.estado] || r.estado) + ' · solicitó ' + esc(r.sol?.n || '') + '</p></div><button type="button" data-close>✕</button></div>' +
     '<form id="fAgCe" class="box"><label class="f">Motivo del cierre *<select id="agCeMot"><option>Trabajo terminado y revisado</option><option>Quien solicitó no está disponible</option><option>Solicitud duplicada</option><option>Ya no aplica / cancelada</option><option>Otro</option></select></label>' +
     '<label class="f">Comentario<input id="agCeCom" placeholder="opcional"></label><p class="msg" id="agCeMsg"></p><button type="submit" style="padding:14px;background:#37474F;border-color:#37474F;color:#fff">🔒 Cerrar solicitud</button></form>');
@@ -528,7 +531,7 @@ async function agCerrarAdm(r){
 }
 async function agContinua(r){
   const p = await pedirNomina('Continúa la falla · ' + r.eqN, 'agcal', 'Escribe TU nómina (quien solicitó: ' + (r.sol?.n || '') + ', o administrador general)'); if (!p) return;
-  if (p.nomina !== r.sol?.nom && p.r !== 'general') { cerrarModal(); toast('Solo quien solicitó (' + (r.sol?.n || '') + ') o el administrador general puede regresar este trabajo.'); return; }
+  if (!esSolic(p, r) && !esGral(p)) { cerrarModal(); toast('Solo quien solicitó (' + (r.sol?.n || '') + ') o un administrador general puede regresar este trabajo.'); return; }
   abrirModal('<div class="mhead bad"><div><h2>🔁 Continúa la falla · ' + esc(r.eqN) + '</h2><p>' + esc(p.n) + ' · solución anterior: ' + esc(r.solucion || '') + '</p></div><button type="button" data-close>✕</button></div>' +
     '<form id="fAgCo" class="box"><label class="f">¿Qué sigue fallando? *<textarea id="agCoNota" required placeholder="ej. sigue goteando el lavabo; una lámpara sigue parpadeando"></textarea></label>' +
     '<p class="msg" id="agCoMsg"></p><button class="danger" type="submit" style="padding:14px;font-size:17px">🔁 Regresar a mantenimiento</button></form>');
@@ -545,7 +548,7 @@ async function agContinua(r){
 async function agCalificar(r){
   // liberar SOLO lo hace quien solicitó, escribiendo siempre su nómina (mantenimiento no tiene este botón)
   const p = await pedirNomina('Liberar trabajo · ' + r.eqN, 'agcal', 'Escribe TU nómina (quien solicitó: ' + (r.sol?.n || '') + ', o administrador general)'); if (!p) return;
-  if (p.nomina !== r.sol?.nom && p.r !== 'general') { cerrarModal(); toast('Solo quien solicitó (' + (r.sol?.n || '') + ') o el administrador general puede liberar este trabajo.'); return; }
+  if (!esSolic(p, r) && !esGral(p)) { cerrarModal(); toast('Solo quien solicitó (' + (r.sol?.n || '') + ') o un administrador general puede liberar este trabajo.'); return; }
   let cal = 0;
   abrirModal('<div class="mhead"><div><h2>✅ Liberar trabajo · ' + esc(r.eqN) + '</h2><p>' + esc(p.n) + ' · solución: ' + esc(r.solucion || '') + '</p></div><button type="button" data-close>✕</button></div>' +
     '<form id="fAgCa" class="box"><label class="f">¿Cuánto tardó la reparación?<select id="agCaDur"><option>Menos de lo estimado</option><option selected>Lo estimado</option><option>Más de lo estimado</option><option>Mucho más de lo estimado</option></select></label>' +

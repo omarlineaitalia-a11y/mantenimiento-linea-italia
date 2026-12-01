@@ -625,7 +625,7 @@ function pedirNomina(titulo, accion, sub){
       e.preventDefault();
       const k = $('nomIn').value.trim(), p = persona(k);
       if (!p || p.a === false) { $('nomMsg').className='msg err'; $('nomMsg').textContent='Nómina no registrada o inactiva.'; return; }
-      if (!PUEDE[accion].includes(p.r)) { $('nomMsg').className='msg err'; $('nomMsg').textContent=p.n+' ('+ROLES[p.r]+') no tiene permiso para esta acción.'; return; }
+      if (!PUEDE[accion].includes(p.r) && !((accion === 'agsol' || accion === 'agcal') && vistasDe(Object.assign({ nomina:k }, p)).includes('ag'))) { $('nomMsg').className='msg err'; $('nomMsg').textContent=p.n+' ('+(ROLES[p.r]||p.r)+') no tiene permiso para esta acción.'; return; }
       modalCancel = null; S.lastUser = k; res(Object.assign({ nomina:k }, p));
     });
   });
@@ -1595,7 +1595,7 @@ $('logo').title = 'Doble clic: configuración';
 </script>
 <script src="equipos-bd.js"></script>
 <script src="bd-vivo.js?v=1"></script>
-<script src="ag.js?v=15"></script>
+<script src="ag.js?v=16"></script>
 <script src="ag-historial.js?v=2"></script>
 <script src="iconos.js?v=14"></script>
 <script src="iconos-maquinas.js?v=14"></script>
