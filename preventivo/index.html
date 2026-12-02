@@ -21,6 +21,11 @@ a{color:var(--acc)}
 .logo{width:40px;height:40px;border-radius:12px;background:rgba(255,255,255,.12);display:grid;place-items:center;font-size:22px}
 .top h1{margin:0;font-size:18px;line-height:1.1}.top small{color:#B9C9DD;font-size:12px}
 .top .esp{flex:1}
+.actz{display:inline-flex;align-items:center;gap:5px;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.28);color:#fff;border-radius:20px;padding:7px 13px;font-size:12.5px;font-weight:700;min-height:38px;cursor:pointer;white-space:nowrap}
+.actz:hover{background:rgba(255,255,255,.22)}.actz:active{transform:scale(.95)}
+.actz .ic{display:inline-block}.actz.giro .ic{animation:actzgira .8s linear infinite}
+@keyframes actzgira{to{transform:rotate(360deg)}}
+@media(max-width:520px){.actz .tx{display:none}.actz{padding:7px 10px}}
 .yo{display:flex;align-items:center;gap:8px;background:rgba(255,255,255,.1);border:0;color:#fff;border-radius:14px;padding:6px 10px 6px 6px;min-height:44px}
 .yo .av{width:32px;height:32px;font-size:14px}
 .tabs{display:flex;gap:6px;max-width:1280px;margin:0 auto;padding:0 12px 10px;overflow-x:auto;scrollbar-width:none}
@@ -485,6 +490,7 @@ html{background:#0B1118}body{background:transparent!important}
     <div class="logo">🛠️</div>
     <div><h1>Mantenimiento Preventivo</h1><small id="subt">Línea Italia · Departamento de Mantenimiento</small></div>
     <div class="esp"></div>
+    <button class="actz" id="bActz" title="Buscar y aplicar la última versión"><span class="ic">🔄</span><span class="tx">Actualizar</span></button>
     <button class="yo" id="bYo" hidden></button>
   </div>
   <nav class="tabs" id="tabs"></nav>
@@ -577,6 +583,19 @@ html{background:#0B1118}body{background:transparent!important}
 <script src="jspdf.plugin.autotable.min.js"></script>
 <script src="app.js?v=29"></script><script src="../lib/por-llegar.js?v=1"></script><script src="por-llegar-pm.js?v=1"></script>
 <script>if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});</script>
+<script>
+// Botón "Actualizar": limpia caché, actualiza el service worker y recarga la última versión.
+(function () {
+  var b = document.getElementById('bActz');
+  if (!b) return;
+  b.addEventListener('click', async function () {
+    b.classList.add('giro'); b.disabled = true;
+    try { if ('serviceWorker' in navigator) { var rs = await navigator.serviceWorker.getRegistrations(); await Promise.all(rs.map(function (r) { return r.update(); })); } } catch (e) {}
+    try { if (window.caches) { var ks = await caches.keys(); await Promise.all(ks.map(function (k) { return caches.delete(k); })); } } catch (e) {}
+    try { var u = new URL(location.href); u.searchParams.set('_r', Date.now()); location.replace(u.toString()); } catch (e) { location.reload(); }
+  });
+})();
+</script>
 <button id="btnInstalar" type="button" hidden style="position:fixed;right:14px;bottom:14px;z-index:9999;border:0;border-radius:999px;padding:12px 18px;background:#F5A623;color:#14212E;font:700 15px 'Segoe UI',system-ui,sans-serif;box-shadow:0 6px 18px rgba(0,0,0,.35);cursor:pointer">📲 Instalar app en este equipo</button>
 <script>
 (function () {
