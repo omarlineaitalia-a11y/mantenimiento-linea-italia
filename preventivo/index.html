@@ -581,18 +581,23 @@ html{background:#0B1118}body{background:transparent!important}
 <script src="../lib/dialogo-app.js?v=3"></script><script src="../lib/pedido-material.js?v=4"></script>
 <script src="jspdf.umd.min.js"></script>
 <script src="jspdf.plugin.autotable.min.js"></script>
-<script src="app.js?v=29"></script><script src="../lib/por-llegar.js?v=1"></script><script src="por-llegar-pm.js?v=1"></script>
+<script src="app.js?v=30"></script><script src="../lib/por-llegar.js?v=1"></script><script src="por-llegar-pm.js?v=1"></script>
 <script>if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});</script>
 <script>
-// Botón "Actualizar": limpia caché, actualiza el service worker y recarga la última versión.
+// Botón "Actualizar": fuerza volver a bajar TODO (service worker, cachés y cada script) y recarga la última versión.
 (function () {
   var b = document.getElementById('bActz');
   if (!b) return;
   b.addEventListener('click', async function () {
     b.classList.add('giro'); b.disabled = true;
-    try { if ('serviceWorker' in navigator) { var rs = await navigator.serviceWorker.getRegistrations(); await Promise.all(rs.map(function (r) { return r.update(); })); } } catch (e) {}
+    try { if ('serviceWorker' in navigator) { var rs = await navigator.serviceWorker.getRegistrations(); await Promise.all(rs.map(function (r) { return r.unregister(); })); } } catch (e) {}
     try { if (window.caches) { var ks = await caches.keys(); await Promise.all(ks.map(function (k) { return caches.delete(k); })); } } catch (e) {}
-    try { var u = new URL(location.href); u.searchParams.set('_r', Date.now()); location.replace(u.toString()); } catch (e) { location.reload(); }
+    try {
+      var urls = [].slice.call(document.querySelectorAll('script[src],link[href]')).map(function (el) { return el.src || el.href; }).filter(Boolean);
+      urls.push(location.href.split('#')[0].split('?')[0]); // el propio index.html
+      await Promise.all(urls.map(function (u) { return fetch(u, { cache: 'reload' }).catch(function () {}); }));
+    } catch (e) {}
+    try { var u2 = new URL(location.href); u2.searchParams.set('_r', Date.now()); location.replace(u2.toString()); } catch (e) { location.reload(); }
   });
 })();
 </script>
