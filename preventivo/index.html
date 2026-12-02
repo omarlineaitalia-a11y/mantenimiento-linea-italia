@@ -81,7 +81,7 @@ label.l{display:block;font-size:12.5px;color:var(--mu);font-weight:600;margin:0 
 .pc .dib{width:64px;height:54px;border-radius:10px;background:#F4F7FB;display:grid;place-items:center}.pc .dib svg{width:60px;height:50px}
 .cal{display:flex;gap:6px}
 .cal button{border:0;border-radius:12px;min-width:56px;min-height:46px;font-weight:800;font-size:16px}
-.cal .c0{background:var(--badb);color:#A52222}.cal .c50{background:var(--wab);color:#7A5600}.cal .c100{background:var(--okb);color:#14663F}
+.cal .c0{background:var(--badb);color:#A52222}.cal .c50{background:var(--wab);color:#7A5600}.cal .c80{background:color-mix(in srgb,var(--okb) 65%,var(--wab));color:#3F6B12}.cal .c100{background:var(--okb);color:#14663F}
 .cal button:active{transform:scale(.95)}
 /* anillos */
 .anillos{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
@@ -581,7 +581,7 @@ html{background:#0B1118}body{background:transparent!important}
 <script src="../lib/dialogo-app.js?v=3"></script><script src="../lib/pedido-material.js?v=4"></script>
 <script src="jspdf.umd.min.js"></script>
 <script src="jspdf.plugin.autotable.min.js"></script>
-<script src="app.js?v=31"></script><script src="../lib/por-llegar.js?v=1"></script><script src="por-llegar-pm.js?v=1"></script>
+<script src="app.js?v=32"></script><script src="../lib/por-llegar.js?v=1"></script><script src="por-llegar-pm.js?v=1"></script>
 <script>if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});</script>
 <script>
 // Botón "Actualizar": fuerza volver a bajar TODO (service worker, cachés y cada script) y recarga la última versión.
