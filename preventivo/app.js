@@ -525,7 +525,12 @@ function faltantesHoja(t) {
   if (!(o.fotos || []).length && !secs.some(s => s.items.some(it => ((r[itemId(it)] || {}).fotos || []).length))) L.push('Agrega al menos una foto de evidencia del equipo');
   return L;
 }
-const tiraFotos = (ids, dis, destino) => '<div class="fotos">' + (ids || []).map(id => '<div class="f" style="background-image:url(\'' + fotoSrc(id) + '\')" data-verfoto="' + id + '">' + (dis ? '' : '<button data-delfoto="' + destino + '|' + id + '">✕</button>') + '</div>').join('') + (dis ? '' : '<label class="add">📷<br>Tomar foto<input type="file" accept="image/*" capture="environment" data-foto="' + destino + '" hidden></label>') + '</div>';
+const tiraFotos = (ids, dis, destino) => {
+  // El técnico dueño puede borrar/reponer su foto aunque la hoja ya esté TERMINADA, mientras el supervisor no la haya calificado.
+  const _o = S.ords[(S.hojaT || {}).k] || {};
+  const bloq = !((S.hojaT && S.hojaT.tec === tecDe(S.nom)) && _o.cal == null && _o.estado !== 'calificada' && !!_o.ini);
+  return '<div class="fotos">' + (ids || []).map(id => '<div class="f" style="background-image:url(\'' + fotoSrc(id) + '\')" data-verfoto="' + id + '">' + (bloq ? '' : '<button data-delfoto="' + destino + '|' + id + '">✕</button>') + '</div>').join('') + (bloq ? '' : '<label class="add">📷<br>Tomar foto<input type="file" accept="image/*" capture="environment" data-foto="' + destino + '" hidden></label>') + '</div>';
+};
 function vLlenar() {
   const t = S.hojaT, o = S.ords[t.k] || {}, fmt = fmtDe(t), { fr, secs, aprox } = seccionesDe(fmt, t.fr);
   const mio = t.tec === tecDe(S.nom), editable = mio && !['terminada', 'calificada'].includes(o.estado) && o.cal == null && !((t.ej || 0) > 0);
