@@ -1901,8 +1901,9 @@ PANT[5] = ['⭐', 'Líderes'];
 const ESTR = [null, ['😞', 'Mal hecho', '#F2546A'], ['😕', 'Deficiente', '#FF8A4C'], ['😐', 'Regular', '#F2B233'], ['🙂', 'Bien hecho', '#7DD87D'], ['🤩', 'Excelente', '#2ECC71']];
 const ptsEstr = n => (n - 1) * 25;
 const esLider = () => (yoP().pant || []).includes(5);
-const verLideres = () => esLider() || otorga();
-const pantallasDe = p => { const L = (p.pant || []).slice(); if (otorga() && !L.includes(5)) L.push(5); if (p.verCalif && !L.includes(1)) L.push(1); return L.sort(); };
+const verLideres = () => esLider() || otorga() || !!yoP().califica;
+// el supervisor (Jasso, "Califica") también VE la ventana Líderes: solo consulta; liberan únicamente los líderes de área
+const pantallasDe = p => { const L = (p.pant || []).slice(); if ((otorga() || p.califica) && !L.includes(5)) L.push(5); if (p.verCalif && !L.includes(1)) L.push(1); return L.sort(); };
 function render() {
   if (!S.nom) return;
   const p = yoP(), L = pantallasDe(p);
