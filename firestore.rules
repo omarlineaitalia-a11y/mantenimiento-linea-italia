@@ -32,8 +32,16 @@ service cloud.firestore {
     function persona(app) {
       return get(rutaPersonal(app)).data.p[nomina()];
     }
+    // Dominio del correo: cada aplicativo solo acepta cuentas creadas por sus propias apps
+    // (Misión Enfoque: <usuario>@mision-enfoque.app; mantenimiento: <nómina>@mtto-lineaitalia.app).
+    // Evita que alguien registre "kimberly@otro.com" o "<nómina>@otro.com" y se haga pasar por otra persona.
+    function dominioOk(app) {
+      return request.auth != null && request.auth.token.email is string
+        && ((app == 'misionenfoque' && request.auth.token.email.matches('^[a-z][a-z0-9_]{2,19}@mision-enfoque[.]app$'))
+         || (app != 'misionenfoque' && request.auth.token.email.matches('^[^@]+@mtto-lineaitalia[.]app$')));
+    }
     function enPersonal(app) {
-      return request.auth != null && versionOk() && hayPersonal(app)
+      return request.auth != null && dominioOk(app) && versionOk() && hayPersonal(app)
         && nomina() in get(rutaPersonal(app)).data.p
         && persona(app).get('a', true) != false;
     }
@@ -49,10 +57,13 @@ service cloud.firestore {
     function soloAdminLee(app, col) {
       return soloAdmin(app, col) || ((app == 'preventivo' || app == 'almacen') && col == 'claves');
     }
+    // Misión Enfoque DETENIDA (2026-12-03, por indicación del Ing. Omar): nadie lee ni modifica sus datos.
+    // Para reactivarla, quitar esta línea y la condición "!pausada(app)" de abajo.
+    function pausada(app) { return app == 'misionenfoque'; }
     match /apps/{app}/{col}/{rest=**} {
-      allow read: if enPersonal(app) && (!soloAdminLee(app, col) || esAdmin(app));
-      allow write: if (enPersonal(app) && (col != 'config' || esAdmin(app)) && (!soloAdmin(app, col) || esAdmin(app)))
-                   || (request.auth != null && !hayPersonal(app));
+      allow read: if !pausada(app) && enPersonal(app) && (!soloAdminLee(app, col) || esAdmin(app));
+      allow write: if !pausada(app) && ((enPersonal(app) && (col != 'config' || esAdmin(app)) && (!soloAdmin(app, col) || esAdmin(app)))
+                   || (dominioOk(app) && !hayPersonal(app)));
     }
     // fichas públicas de los QR de las máquinas (Base de Datos): cualquiera las LEE sin sesión (solo consulta);
     // solo los administradores de Base de Datos las escriben. No da acceso a nada más.
