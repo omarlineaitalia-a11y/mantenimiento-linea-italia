@@ -547,7 +547,7 @@ function vLlenar() {
     '<table class="xlh"><tr><td><small>NOMBRE DEL TÉCNICO</small>' + esc(nombreTec(t.tec)) + '</td><td><small>FRECUENCIA</small>' + esc((FR[fr] || fr).toUpperCase()) + (aprox ? ' <span class="chip wa">plan: ' + esc(FR[t.fr] || t.fr) + '</span>' : '') + '</td><td><small>PLANTA</small>LÍNEA ITALIA</td></tr>' +
     '<tr><td><small>FECHA PROGRAMADA</small>' + fLarga(t.f) + '</td><td><small>HORA DE INICIO</small>' + (o.ini ? fechaHora(o.ini) : '—') + '</td><td><small>HORA DE TERMINACIÓN</small>' + (o.fin ? fechaHora(o.fin) : (o.ini ? '<span class="reloj" id="reloj">—</span>' : '—')) + '</td></tr>' +
     '<tr><td colspan="2"><small>EQUIPO</small><span class="fila" style="gap:8px"><span style="width:54px;height:44px;display:inline-grid;place-items:center">' + dibujo(t) + '</span><b>' + esc(t.eq) + '</b></span></td><td><small>CATEGORÍA</small>' + esc((CAT[t.cat] || [t.cat])[0]) + '</td></tr>' + celdasPlaca(t, !editable) + '</table>' +
-    '<div class="loto">🦺 <b>ANTES DE INICIAR: BLOQUEO Y ETIQUETADO (LOTO)</b> de energía eléctrica, aire y partes en movimiento; EPP completo.</div>' + btnPedir(t, o) +
+    '<div class="loto">🦺 <b>ANTES DE INICIAR: BLOQUEO Y ETIQUETADO (LOTO)</b> de energía eléctrica, aire y partes en movimiento; EPP completo.</div>' + btnPedir(t, o) + btnCompra(t, o) +
     (alertas.length ? '<div class="fila" style="margin-top:8px">' + alertas.map(a => '<span class="chip ' + a.cls + '">' + esc(a.txt) + '</span>').join('') + '</div>' : '') +
     (editable && !o.ini ? '<div class="aviso inf" style="margin:12px 0 0"><span class="i">▶️</span><div style="flex:1"><b>Toca "Iniciar" cuando empieces.</b> Se guarda la hora de inicio y el tiempo real.</div><button class="bt p" data-iniciar>▶ Iniciar</button></div>' : '') + '</div>';
   if (!fmt) h += '<div class="aviso bad"><span class="i">⚠️</span><div>Este equipo no tiene hoja de instrucciones asignada. El jefe la asigna en Configuración → Hojas por equipo.</div></div>';
@@ -2415,6 +2415,80 @@ document.addEventListener('click', e => { if (e.target.closest('[data-cartelcal]
 
 // v24 · 📋 Pedir material al almacén desde la hoja (orden PV-0000 ligada a este preventivo; se surte en la computadora del almacén)
 document.addEventListener('click', e => { if (!e.target.closest('[data-pedmat]') || !S.hojaT || !window.PedidoMaterial) return; const t = S.hojaT; PedidoMaterial.abrir({ origen: { tipo: 'prev', id: t.k, txt: 'Preventivo · ' + t.eq + ' · ' + nomMes(t.mes), maq: t.eq }, nomina: S.nom, nombre: (yoP().n || ''), app: 'preventivo' }); });
+
+// ============ v26 · 🛒 Pedir refacción a Compras (app de Marisela) desde CUALQUIER orden del preventivo ============
+// Para refacciones que NO hay en almacén. Se guarda directo en apps/compras/compras como "Por revisar", con foto (apps/compras/fotos), ligado a la máquina y al preventivo.
+function puedeCompra(t) { return !!(t && (t.tec === tecDe(S.nom) || otorga() || yoP().califica)); }
+const btnCompra = (t, o) => puedeCompra(t) ? '<div class="pedmat"><button class="bt" style="background:#0E7A3A;color:#fff;border-color:#0E7A3A" data-compra>🛒 Pedir refacción a Compras</button><span class="peq mu">¿La refacción <b>no hay en el almacén</b>? Pídela aquí: le llega directo a <b>Compras (Marisela)</b> con foto para que haga la orden de compra.</span></div>' : '';
+let cmpFiles = [];
+async function huellaNom(n) { try { const b = new TextEncoder().encode('li-mtto:' + String(n).trim()); const h = await crypto.subtle.digest('SHA-256', b); return Array.from(new Uint8Array(h)).map(x => x.toString(16).padStart(2, '0')).join('').slice(0, 24); } catch (e) { return ''; } }
+function imgADataURL(file, lado = 1000, q = 0.72) { return new Promise(ok => { const fr = new FileReader(); fr.onload = () => { const img = new Image(); img.onload = () => { let w = img.width, h = img.height; if (Math.max(w, h) > lado) { if (w >= h) { h = Math.round(h * lado / w); w = lado; } else { w = Math.round(w * lado / h); h = lado; } } const cv = document.createElement('canvas'); cv.width = w; cv.height = h; cv.getContext('2d').drawImage(img, 0, 0, w, h); try { ok(cv.toDataURL('image/jpeg', q)); } catch (e) { ok(''); } }; img.onerror = () => ok(''); img.src = fr.result; }; fr.onerror = () => ok(''); fr.readAsDataURL(file); }); }
+const UNIS_CMP = ['pza', 'juego', 'par', 'm', 'cm', 'kg', 'g', 'L', 'mL', 'rollo', 'caja', 'tramo'];
+function renderCmpThumbs() { const el = document.getElementById('cmpThumbs'); if (el) el.innerHTML = cmpFiles.map((f, i) => '<div style="position:relative;width:56px;height:56px"><img src="' + URL.createObjectURL(f) + '" style="width:56px;height:56px;object-fit:cover;border-radius:8px"><button type="button" data-cmpdel="' + i + '" style="position:absolute;top:-6px;right:-6px;width:20px;height:20px;border-radius:50%;border:0;background:#D32F2F;color:#fff;font-size:12px;line-height:1;cursor:pointer">✕</button></div>').join(''); }
+function cerrarCompraModal() { const m = document.getElementById('cmpModal'); if (m) m.remove(); cmpFiles = []; }
+function abrirCompraModal(t) {
+  cmpFiles = []; cerrarCompraModal();
+  const m = document.createElement('div'); m.id = 'cmpModal';
+  m.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(10,20,40,.55);display:flex;align-items:flex-end;justify-content:center';
+  m.innerHTML = '<div style="background:#fff;width:100%;max-width:560px;max-height:92vh;overflow:auto;border-radius:16px 16px 0 0;padding:16px">' +
+    '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><h2 style="margin:0;color:#14284B;font-size:18px">🛒 Pedir refacción a Compras</h2><button type="button" id="cmpX" class="bt s">✕</button></div>' +
+    '<p class="peq mu" style="margin:0 0 10px">Para <b>' + esc(t.eq) + '</b>. Le llega a <b>Compras (Marisela)</b> para la orden de compra. Entre más claro (marca, medida), más rápido te la cotizan.</p>' +
+    '<label class="l">Refacción o material que necesitas *</label><input class="in" id="cmpDesc" placeholder="Ej. Rodamiento de bolas">' +
+    '<div style="display:flex;gap:8px;margin-top:8px"><div style="flex:1"><label class="l">Cantidad</label><input class="in" id="cmpCant" type="number" min="0" step="any" value="1" inputmode="decimal"></div>' +
+    '<div style="flex:1"><label class="l">Unidad</label><select class="in" id="cmpUni">' + UNIS_CMP.map(u => '<option>' + u + '</option>').join('') + '</select></div>' +
+    '<div style="flex:1"><label class="l">Tipo</label><select class="in" id="cmpTipo"><option>Refacción</option><option>Consumible</option></select></div></div>' +
+    '<label class="l" style="margin-top:8px">Medida, marca o modelo</label><input class="in" id="cmpCod" placeholder="Ej. 6205-2RS SKF &middot; 1/4&quot; &middot; 3M Super 33+">' +
+    '<label class="l" style="margin-top:8px">¿Para qué se necesita? *</label><textarea class="in" id="cmpMotivo" rows="2" placeholder="Ej. Cambio de balero del motor principal, hace ruido."></textarea>' +
+    '<label class="l" style="margin-top:8px">📷 Foto de la refacción</label>' +
+    '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:4px"><label class="bt s" style="cursor:pointer">📷 Tomar o subir foto<input type="file" id="cmpFoto" accept="image/*" capture="environment" multiple hidden></label><div id="cmpThumbs" style="display:flex;gap:8px;flex-wrap:wrap"></div></div>' +
+    '<p class="peq mu" style="margin:6px 0 0">¿No sabes cómo se llama la pieza? Tómale una foto (o a su placa) y escribe lo que sepas.</p>' +
+    '<div id="cmpErr" class="err" style="margin-top:8px"></div>' +
+    '<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px"><button type="button" id="cmpCanc" class="bt">Cancelar</button><button type="button" id="cmpSend" class="bt p">Enviar a Compras</button></div>' +
+    '</div>';
+  document.body.appendChild(m);
+}
+document.addEventListener('click', async e => {
+  if (e.target.closest('[data-compra]')) { if (S.hojaT) abrirCompraModal(S.hojaT); return; }
+  if (!document.getElementById('cmpModal')) return;
+  if (e.target.id === 'cmpModal' || e.target.id === 'cmpX' || e.target.id === 'cmpCanc') { cerrarCompraModal(); return; }
+  const dd = e.target.closest('[data-cmpdel]'); if (dd) { cmpFiles.splice(+dd.dataset.cmpdel, 1); renderCmpThumbs(); return; }
+  if (e.target.id === 'cmpSend') { await enviarCompra(); return; }
+});
+document.addEventListener('change', e => { if (e.target.id === 'cmpFoto') { for (const f of e.target.files) cmpFiles.push(f); e.target.value = ''; renderCmpThumbs(); } });
+async function enviarCompra() {
+  const t = S.hojaT; if (!t) return;
+  const desc = (document.getElementById('cmpDesc').value || '').trim();
+  const motivo = (document.getElementById('cmpMotivo').value || '').trim();
+  const er = document.getElementById('cmpErr');
+  if (!desc) { er.textContent = 'Escribe qué refacción necesitas.'; return; }
+  if (!motivo) { er.textContent = 'Escribe para qué se necesita (lo pide Compras).'; return; }
+  if (typeof firebase === 'undefined') { er.textContent = 'Sin conexión a la base. Intenta de nuevo.'; return; }
+  const btn = document.getElementById('cmpSend'); btn.disabled = true; btn.textContent = 'Enviando…';
+  try {
+    const fsc = firebase.firestore();
+    const fotoIds = [];
+    for (const f of cmpFiles) { const d = await imgADataURL(f); if (!d) continue; const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 8); await fsc.doc('apps/compras/fotos/' + id).set({ data: d, t: new Date().toISOString(), por: String(S.nom) }); fotoIds.push(id); }
+    const yy = new Date().toISOString().slice(2, 4); let max = 0;
+    try { const q = await fsc.collection('apps/compras/compras').orderBy('folio', 'desc').limit(1).get(); if (!q.empty) { const mm = String(q.docs[0].data().folio || '').match(/^MT-(\d{2})-(\d+)$/); if (mm && mm[1] === yy) max = +mm[2]; } } catch (x) {}
+    const folio = 'MT-' + yy + '-' + String(max + 1).padStart(4, '0');
+    const now = new Date().toISOString(), hoy = now.slice(0, 10), nombre = (yoP().n || ''), hu = await huellaNom(S.nom);
+    await fsc.collection('apps/compras/compras').doc().set({
+      folio, pedido: 'PV-' + Date.now().toString(36).toUpperCase(),
+      tipo: document.getElementById('cmpTipo').value, prioridad: 'Normal',
+      descripcion: desc, codigo: (document.getElementById('cmpCod').value || '').trim(),
+      equipo: t.eq, area: 'Mantenimiento',
+      solicitante: nombre, solicitanteId: hu,
+      cantidad: Number(document.getElementById('cmpCant').value) || 1, unidad: document.getElementById('cmpUni').value,
+      fechaSolicitud: hoy, fechaRequerida: '',
+      motivo, proveedorSug: '', fotos: fotoIds,
+      estatus: 'Por revisar', creado: now, actualizado: now,
+      hist: [{ e: 'Por revisar', f: now, por: nombre }],
+      origen: { app: 'preventivo', id: t.k, txt: 'Preventivo · ' + t.eq + ' · ' + nomMes(t.mes) }
+    });
+    cerrarCompraModal();
+    toast('🛒 Enviado a Compras (' + folio + '). Marisela lo verá en "Por revisar".');
+  } catch (x) { er.textContent = 'No se pudo enviar (' + (x.code || x.message) + '). Revisa tu conexión.'; btn.disabled = false; btn.textContent = 'Enviar a Compras'; }
+}
 
 // v25 · BASE DE DATOS EN VIVO: los datos de placa salen de la app Base de Datos (apps/equipos/cat/*) cada vez que se abre;
 // si la cuenta de este equipo no tiene acceso a Base de Datos, se usa la copia (equipos-pm.js). Así, al actualizar la base, el preventivo se actualiza solo.
