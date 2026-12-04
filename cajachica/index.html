@@ -153,7 +153,7 @@ if (window.DEMO) {
   document.write('<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"><\/script>' +
     '<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"><\/script>' +
     '<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"><\/script>' +
-    '<script src="../firebase-config.js"><\/script><script src="li-firebase.js"><\/script>');
+    '<script src="../firebase-config.js"><\/script><script src="li-firebase.js?v=2"><\/script>');
 }
 </script>
 <script src="lib/jspdf.umd.min.js"></script><script src="lib/jspdf.plugin.autotable.min.js"></script>
@@ -881,5 +881,5 @@ if (window.claude && window.LI) conectar();
 else document.querySelector('main').innerHTML = '<div class="card vacio" style="margin-top:20px"><span class="e">🌐</span>Abre la caja chica desde su liga en internet (no como archivo).</div>';
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 </script>
-<script src="../lib/dialogo-app.js?v=3"></script><script>window.alert = function (m) { if (window.avisoApp) avisoApp({ texto: String(m) }); };</script>
+<script src="../lib/dialogo-app.js?v=3"></script><script>window.alert = function (m) { if (window.avisoApp) avisoApp({ texto: String(m) }); };</script><script src="cc-extra.js?v=1"></script>
 </body></html>

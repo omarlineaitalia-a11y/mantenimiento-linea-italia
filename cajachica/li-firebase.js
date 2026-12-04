@@ -13,6 +13,8 @@
   var auth = firebase.auth();
   var fs = firebase.firestore();
   try { fs.settings({ ignoreUndefinedProperties: true }); } catch (e) {}
+  // Caja Chica sin internet (Ing. Omar, 04-dic-2026): guarda copia de los datos en el equipo
+  try { fs.enablePersistence({ synchronizeTabs: true }).catch(function () {}); } catch (e) {}
   var FP = firebase.firestore.FieldPath, FV = firebase.firestore.FieldValue;
 
   var estado = { nomina: null, nombre: '', rol: null, personal: {} };
@@ -386,6 +388,14 @@
       if (document.body) go(); else document.addEventListener('DOMContentLoaded', go);
       if (primeraVez) { primeraVez = false; resolverListo(); }
     }).catch(function (e) {
+      // SIN INTERNET: no es que la nómina no exista; se sigue con la sesión guardada y los datos del equipo
+      if (e && (e.code === 'unavailable' || e.code === 'deadline-exceeded' || /offline|network/i.test(e.message || '') || navigator.onLine === false)) {
+        ocultarAcceso();
+        var go2 = function () { try { botonCuenta(); } catch (x) {} };
+        if (document.body) go2(); else document.addEventListener('DOMContentLoaded', go2);
+        if (primeraVez) { primeraVez = false; resolverListo(); }
+        return;
+      }
       // primera vez: si la app aún no tiene lista de personal, se crea con el administrador inicial (LI_PERSONAL_INICIAL)
       if (e.code === 'permission-denied' && window.LI_PERSONAL_INICIAL && window.LI_PERSONAL_INICIAL[estado.nomina] && !sessionStorage.getItem('li_inicial')) {
         sessionStorage.setItem('li_inicial', '1');
