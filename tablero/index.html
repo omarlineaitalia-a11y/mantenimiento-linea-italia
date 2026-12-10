@@ -53,6 +53,24 @@
   .foot{text-align:center;color:#466;font-size:11px;margin-top:22px}
   .msg{color:var(--mut);font-size:13px;text-align:center;padding:14px}
   .tag{font-size:11px;color:var(--mut);font-weight:600}
+  .sect{font-size:14px;font-weight:800;color:#fff;letter-spacing:.3px;margin:24px 2px 2px;display:flex;align-items:center;gap:9px}
+  .sect::before{content:"";width:5px;height:18px;background:var(--cy);border-radius:3px}
+  .sect .mn{font-size:11.5px;color:var(--mut);font-weight:600;margin-left:4px}
+  .chips{display:flex;flex-wrap:wrap;gap:7px;margin-top:4px}
+  .chips .c{background:#0a1b2e;border:1px solid #163252;border-radius:20px;padding:4px 11px;font-size:12px;color:#cfe0f2}
+  .sal td .bad{background:rgba(248,113,113,.15);color:#fca5a5;border-radius:11px;padding:2px 9px;font-weight:700;font-size:12px}
+  .sal td .wa{background:rgba(251,191,36,.15);color:#fcd34d;border-radius:11px;padding:2px 9px;font-weight:700;font-size:12px}
+  .sal td .ok{background:rgba(52,211,153,.15);color:#6ee7b7;border-radius:11px;padding:2px 9px;font-weight:700;font-size:12px}
+  .pcard{display:flex;align-items:center;gap:12px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:#0b2037;margin-top:10px}
+  .pcard .ic{font-size:26px;flex:none}
+  .pcard .ti{font-weight:800;color:#fff;font-size:13.5px}.pcard .de{font-size:11.5px;color:var(--mut)}
+  .pcard .big{margin-left:auto;font-weight:800;color:var(--gr);white-space:nowrap;text-align:right;font-size:14px}
+  .ba2{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:6px}
+  .ba2 .col{text-align:center;flex:1;min-width:92px}.ba2 .col small{font-size:11px;color:var(--mut);display:block}
+  .ba2 .n1{font-size:19px;font-weight:800;color:#fca5a5;text-decoration:line-through}
+  .ba2 .n2{font-size:20px;font-weight:800;color:var(--gr)}.ba2 .ar{font-size:22px;color:var(--cy)}
+  .warn{font-size:11.5px;color:#fcd34d;background:rgba(251,191,36,.08);border:1px dashed rgba(251,191,36,.4);border-radius:9px;padding:8px 10px;margin-top:10px}
+  .note{font-size:11.5px;color:var(--mut);background:#0a1b2e;border:1px solid #163252;border-radius:9px;padding:9px 11px;margin-top:10px}
 </style>
 </head>
 <body>
@@ -70,8 +88,8 @@
       <div class="cap">Avance preventivo del mes</div>
     </div>
     <div class="panel kpi"><span class="ic">🛠️</span><div class="big cy" id="kParos">—</div><div class="lab">Paros del mes · <span id="kParosRes">—</span> resueltos</div></div>
-    <div class="panel kpi"><span class="ic">💡</span><div class="big grn">$230,000</div><div class="lab">Ahorro de energía al año (plan)</div></div>
-    <div class="panel kpi"><span class="ic">🚜</span><div class="big grn">$192,000</div><div class="lab">Ahorro montacargas al año (en casa)</div></div>
+    <div class="panel kpi"><span class="ic">📋</span><div class="big grn" id="kPrev">—</div><div class="lab">Preventivos hechos del mes · <span id="kPrevTot">—</span> en plan</div></div>
+    <div class="panel kpi"><span class="ic">⭐</span><div class="big amb" id="kPorCal">—</div><div class="lab">Órdenes por calificar (supervisor)</div></div>
   </div>
 
   <!-- fila 3: preventivo técnico / paros semana / órdenes estado -->
@@ -96,7 +114,7 @@
     </div>
   </div>
 
-  <div class="foot">Tablero de Mantenimiento Línea Italia · datos en vivo de los aplicativos (paros y preventivo) · uso interno</div>
+  <div class="foot">Tablero de Mantenimiento Línea Italia · preventivo y paros EN VIVO · acceso con nómina · uso interno</div>
 </div>
 
 <!-- Firebase + login de Línea Italia -->
@@ -157,6 +175,7 @@ document.write('<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase
     var total=dic.length, hechas=dic.filter(done).length;
     var pct=total?Math.round(100*hechas/total):0;
     $('gAvance').innerHTML=gauge(pct,'#22d3ee',pct+'%');
+    $('kPrev').textContent=hechas; $('kPrevTot').textContent=total;
     // por técnico
     var map={};
     dic.forEach(function(o){var t=(o.tec||'—').toString().trim();if(!map[t])map[t]={t:t,tot:0,ok:0};map[t].tot++;if(done(o))map[t].ok++;});
@@ -176,6 +195,7 @@ document.write('<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase
     $('donEstado').innerHTML=donut(parts);
     $('legEstado').innerHTML=parts.map(function(p){return '<div><span class="sw" style="background:'+p.color+'"></span>'+p.lab+' · <b style="color:#fff">'+p.v+'</b></div>';}).join('');
     // supervisor: % calificado de lo terminado
+    $('kPorCal').textContent=ter;
     var terminadoTotal=cal+ter;
     var supPct=terminadoTotal?Math.round(100*cal/terminadoTotal):0;
     $('supPct').textContent=supPct+'%';
@@ -208,7 +228,7 @@ document.write('<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase
     // supervisor
     db.doc('apps/preventivo/config/personal').get().then(function(s){
       var p=(s.exists&&s.data().p)||{}, sup=p['1162'];
-      var nm=(sup&&sup.n)||'Carlos Alberto Martínez Jasso';
+      var nm=(sup&&sup.n)||'Supervisor';
       $('supNm').textContent=nm; $('supAv').textContent=nm.trim().charAt(0).toUpperCase();
     }).catch(function(){});
     // preventivo en vivo
