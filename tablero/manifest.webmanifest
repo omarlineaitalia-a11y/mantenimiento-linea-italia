@@ -1,0 +1,12 @@
+{
+  "name": "Tablero Dirección · Mantenimiento LI",
+  "short_name": "Tablero LI",
+  "start_url": ".",
+  "scope": ".",
+  "display": "standalone",
+  "background_color": "#071525",
+  "theme_color": "#071525",
+  "icons": [
+    { "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'%3E%3Crect width='192' height='192' rx='28' fill='%23071525'/%3E%3Crect x='70' y='40' width='52' height='52' fill='none' stroke='%2322d3ee' stroke-width='6'/%3E%3Ctext x='96' y='80' text-anchor='middle' font-family='Arial' font-size='34' font-weight='800' fill='%23fff'%3ELI%3C/text%3E%3Ctext x='96' y='140' text-anchor='middle' font-family='Arial' font-size='22' fill='%2322d3ee'%3ETablero%3C/text%3E%3C/svg%3E", "sizes": "192x192", "type": "image/svg+xml" }
+  ]
+}
