@@ -8,6 +8,12 @@
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const norm = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+// Registro central de BAJAS (lo publica la Base de Datos en publico/bajas). Una máquina
+// dada de baja ya no genera órdenes pendientes aquí; lo YA HECHO se conserva (no cambia calificaciones).
+let BAJAS = {}; const BAJASET = new Set();
+function recalcBajas(){ BAJASET.clear(); Object.keys(BAJAS).forEach(k => { BAJASET.add(k); const b = BAJAS[k]; if (b && b.claveN) BAJASET.add(b.claveN); }); }
+const compactoPV = s => norm(s).replace(/[^a-z0-9]/g, '');
+const esBajaEq = t => { if (!BAJASET.size) return false; return [compactoPV(t.eq || ''), compactoPV(t.no || '')].some(c => c && BAJASET.has(c)); };
 const iso = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
 const deIso = s => { const [y, m, d] = String(s).slice(0, 10).split('-').map(Number); return new Date(y, m - 1, d); };
 const sumar = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
@@ -85,7 +91,7 @@ function tareasMes(mes) {
     const k = (base + '|' + cuenta[base]).replace(/[\/.#$\[\]]/g, '_');
     // el avance arranca en cero: solo cuenta lo registrado en esta app (no se toman las calificaciones capturadas en el Excel)
     return Object.assign({}, t, { k, mes, ejExcel: t.ej, ej: 0 });
-  }).filter(t => !excl[t.k]);
+  }).filter(t => !excl[t.k] && !(esBajaEq(t) && !hecha(t)));
 }
 const tecsMes = mes => [...new Set(tareasMes(mes).map(t => t.tec))].sort();
 const mesesPlan = () => [...new Set(Object.keys(window.PM_PLAN || {}).concat(Object.keys(S.planes)))].sort();
@@ -171,10 +177,15 @@ function dibujo(t, w) {
   DB.collection('acceso').onSnapshot(q => { S.acc = {}; q.docs.forEach(d => S.acc[d.id] = d.data()); });
   DB.collection('claves').onSnapshot(q => { S.claves = {}; q.docs.forEach(d => S.claves[d.id] = d.data()); if (S.nom && S.pant === 1 && S.sub1 === 'config') render(); }, () => {});
   setTimeout(cargarAlmacen, 0);   // después de cargar todo el archivo (ALM se define al final)
+  setTimeout(cargarBajas, 0);     // máquinas dadas de baja en la Base de Datos (registro central)
   let guardado = ''; try { guardado = sessionStorage.getItem('pm_nom') || ''; } catch (e) {}
   setTimeout(() => { if (guardado && S.pers[guardado]) entrar(guardado); else mostrarLogin(); }, 300);
 })();
 async function precargarFotos() { for (const o of Object.values(S.ords)) for (const f of (o.fotos || [])) if (!cacheFoto[f]) await fotoData(f); }
+// máquinas dadas de baja en la Base de Datos (lectura pública de publico/bajas)
+function cargarBajas() {
+  try { firebase.firestore().doc('publico/bajas').onSnapshot(s => { BAJAS = (s.exists && (s.data() || {}).m) || {}; recalcBajas(); if (S.nom) render(); }, () => {}); } catch (e) {}
+}
 // almacén (otra app): catálogo con existencia y costo
 async function cargarAlmacen() {
   try { const fs = firebase.firestore(); fs.collection('apps/almacen/catalogo').onSnapshot(q => { const it = []; q.docs.forEach(d => { const its = d.data().items || {}; for (const k in its) { const x = its[k]; it.push({ c: x.c, n: x.n, d: x.d, m: x.m, ex: (Number(x.ini) || 0) + (Number(x.ent) || 0) - (Number(x.sal) || 0), cu: Number(x.cu) || 0, ub: [x.niv, x.pos].filter(Boolean).join('-') }); } }); S.alm = it; if (S.pant === 4) render(); }, () => { S.alm = null; }); } catch (e) { S.alm = null; }

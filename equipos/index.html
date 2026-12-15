@@ -455,6 +455,18 @@ async function publicarFichasQR(aviso) {
   if (aviso) toast('✅ Fichas públicas actualizadas: ' + ok + ' máquinas tipo A y B');
   return ok;
 }
+// ---- REGISTRO CENTRAL DE BAJAS (para Paros, Preventivo, Almacén) ----
+// publico/bajas = { m: { <nombreNorm>: { clave, claveN, nombre, cat, t, motivo, por } }, t }
+// Cualquier app lo LEE sin sesión; lo escriben administradores o quien tenga permiso de baja.
+async function publicarBajas() {
+  if (!puedeDarBaja()) return;
+  const m = {};
+  Object.values(D.eq).filter(e => e.baja && !e.baja.__delete__).forEach(e => {
+    const nom = nombreDe(e);
+    m[compacto(nom)] = { clave: e.clave || '', claveN: compacto(e.clave || ''), nombre: nom, cat: e.cat || '', t: (e.baja && e.baja.t) || '', motivo: (e.baja && e.baja.motivo) || '', por: (e.baja && (e.baja.n || e.baja.por)) || '' };
+  });
+  try { await PUB().doc('bajas').set({ m, t: new Date().toISOString() }); } catch (x) {}
+}
 // todas las máquinas tipo A y B (administradores)
 const maquinasAB = () => lista().filter(e => e.cat === 'MTA' || e.cat === 'MTB').sort((a, b) => a.cat.localeCompare(b.cat) || String(a.clave).localeCompare(String(b.clave), 'es', { numeric:true }));
 
@@ -525,6 +537,8 @@ const D = { eq: {}, personal: {}, ajustes: {}, hist: {}, cargado: {}, sembrado: 
 const F = { q: '', cat: '', area: '' };
 const esAdmin = () => !!(YO && YO.admin);
 const esGeneral = () => !!(YO && YO.r === 'general');
+// Dar de baja: administradores, o quien el Ing. Omar autorice con el permiso "baja"
+const puedeDarBaja = () => esAdmin() || !!(YO && YO.baja);
 const puede = cat => esAdmin() || !!(YO && (YO.cats || []).includes(cat));
 const lista = () => Object.values(D.eq).filter(e => !e.baja);
 
@@ -532,7 +546,7 @@ function identificar() {
   let nom = ''; try { nom = sessionStorage.getItem('eq_nom') || ''; } catch (e) {}
   if (window.DEMO && !nom) { const m = location.search.match(/demo=(\d+)/); nom = m ? m[1] : '4781'; }
   const u = nom && D.personal[nom];
-  YO = u && u.a !== false ? { nom, n: u.n, r: u.r, cats: u.cats || [], admin: u.r === 'admin' || u.r === 'general' } : null;
+  YO = u && u.a !== false ? { nom, n: u.n, r: u.r, cats: u.cats || [], admin: u.r === 'admin' || u.r === 'general', baja: u.baja === true } : null;
   $('#quien').textContent = YO ? '👤 ' + YO.n.split(' ').slice(0, 2).join(' ') + (YO.admin ? ' · admin' : '') : '👤 Entrar';
 }
 function pantallaNomina() {
@@ -888,7 +902,7 @@ function fichaHTML(e, pub) {
   return '<div class="hoja"><div class="cab" style="--c:' + c.c + '">' + svg(c.ic) + '<div style="flex:1;min-width:0"><span class="clave" data-ed="clave">' + esc(e.clave) + '</span><h2 style="margin-top:6px" data-ed="corto">' + esc(nombreDe(e)) + '</h2><p>' + esc(c.n) + ' · ' + esc(e.nombre || '') + (e.eco && e.eco !== e.clave ? ' · No. económico ' + esc(e.eco) : '') + ' · No. ' + esc(e.no || '—') + '</p></div><button class="x" title="Cerrar">✕</button></div>' +
     '<div class="cuerpo">' +
     '<div class="acciones"><button class="btn pri" id="fPdf">📄 Ver PDF del equipo</button><button class="btn pri" id="fQR">🔳 Código QR</button>' + (ed ? '<button class="btn" id="fEd">✏ Modificar datos</button>' : '<span class="pill" title="Pide a Omar permiso para modificar esta categoría">🔒 Solo consulta en ' + c.k + '</span>') +
-      (esAdmin() ? '<button class="btn peligro" id="fBaja">🗑 Dar de baja</button>' : '') + '</div>' +
+      (puedeDarBaja() ? '<button class="btn peligro" id="fBaja">🗑 Dar de baja</button>' : '') + '</div>' +
     '<div class="fotos2">' + marco('fm', '📸 Foto del equipo', e.fm) + marco('fp', '🏷 Placa de datos original', e.fp) + '</div>' +
     '<div><h3 style="margin-top:0">🏷 Placa digital</h3>' + placaHTML(e) + '</div>' +
     saludHTML(e, S) +
@@ -1188,6 +1202,7 @@ async function guardarCampos(e, campos, acc) {
 async function darBaja(e) {
   const m = await preguntarApp({ titulo: 'Dar de baja ' + e.clave, texto: 'Motivo de la baja de ' + nombreDe(e), tipo: 'texto', icono: '📉', si: 'Dar de baja' }); if (!m) return;
   await guardarCampos(e, { baja: Object.assign(sello(), { motivo: m }) }, 'Baja');
+  publicarBajas();
   cerrarModal(); pintar();
 }
 
@@ -1352,9 +1367,10 @@ function vConfig(m) {
       '<div class="row"><button class="btn pri" id="mSin">🔄 Sincronizar manuales con la carpeta</button><button class="btn" id="mCam">📁 Elegir / cambiar la carpeta</button></div>' +
       '<p class="small muted">' + lista().reduce((a, e) => a + (e.man || []).length, 0) + ' manuales en ' + lista().filter(e => (e.man || []).length).length + ' equipos' + (D.ajustes.ultMan ? ' · última sincronización ' + horaTxt(D.ajustes.ultMan.t) + ' por ' + esc(D.ajustes.ultMan.n || D.ajustes.ultMan.por || '') : '') + '</p></div>' +
     '<div class="card" style="margin-top:14px"><h2>👥 Personal y permisos</h2><p class="muted small" style="margin-top:-6px">Administradores: modifican todo. Usuarios: consultan, agregan equipos y fotos; solo <b>modifican</b> las categorías que les marques.' + (gen ? '' : ' (Solo el administrador general cambia permisos.)') + '</p>' +
-      '<div class="tabla"><table class="t"><thead><tr><th>Nómina</th><th>Nombre</th><th>Rol</th><th>Activo</th><th>Puede modificar (usuarios)</th></tr></thead><tbody>' + filas.map(([n, u]) =>
+      '<div class="tabla"><table class="t"><thead><tr><th>Nómina</th><th>Nombre</th><th>Rol</th><th>Activo</th><th>Puede dar de baja</th><th>Puede modificar (usuarios)</th></tr></thead><tbody>' + filas.map(([n, u]) =>
         '<tr data-n="' + esc(n) + '"><td><b>' + esc(n) + '</b></td><td>' + esc(u.n) + '</td><td>' + (gen && n !== YO.nom ? '<select data-k="r">' + ['general', 'admin', 'usuario'].map(r => '<option value="' + r + '"' + (u.r === r || (r === 'usuario' && !['general', 'admin'].includes(u.r)) ? ' selected' : '') + '>' + ({ general: 'Admin. general', admin: 'Administrador', usuario: 'Usuario' }[r]) + '</option>').join('') + '</select>' : esc({ general: 'Admin. general', admin: 'Administrador' }[u.r] || 'Usuario')) + '</td>' +
         '<td><input type="checkbox" data-k="a"' + (u.a !== false ? ' checked' : '') + (gen && n !== YO.nom ? '' : ' disabled') + '></td>' +
+        '<td style="text-align:center">' + (['general', 'admin'].includes(u.r) ? '<span class="muted small">Sí</span>' : '<input type="checkbox" data-k="baja"' + (u.baja ? ' checked' : '') + (gen ? '' : ' disabled') + '>') + '</td>' +
         '<td>' + (['general', 'admin'].includes(u.r) ? '<span class="muted small">Todo</span>' : CATS.map(c => '<label class="chk" style="padding:2px 7px"><input type="checkbox" data-c="' + c.k + '"' + ((u.cats || []).includes(c.k) ? ' checked' : '') + (gen ? '' : ' disabled') + '><b style="color:' + c.c + '">' + c.k + '</b></label>').join('')) + '</td></tr>').join('') + '</tbody></table></div>' +
       (gen ? '<form class="row" id="pAdd" style="margin-top:10px"><input name="n" placeholder="Nómina" inputmode="numeric" style="max-width:120px" required><input name="nom" placeholder="Nombre completo" style="max-width:320px" required><button class="btn ok">➕ Agregar persona</button></form><p class="small muted">Para entrar desde otra tableta la persona debe tener cuenta en Control de Paros (la sesión del equipo se abre una sola vez).</p>' : '') + '</div>' +
     '<div class="card" style="margin-top:14px"><h2>🕘 Registro de altas y modificaciones</h2><div id="cambios" class="muted small">Cargando…</div></div>' +
@@ -1366,11 +1382,11 @@ function vConfig(m) {
   $('#mCam').onclick = () => sincronizarManuales(true);
   $('#impPlan').onclick = () => $('#planF').click();
   $('#planF').onchange = ev => { const fl = ev.target.files[0]; if (fl) fl.arrayBuffer().then(b => importarPlan(b, fl.name)); };
-  $$('[data-res]', m).forEach(b => b.onclick = () => guardarCampos(D.eq[b.dataset.res], { baja: { __delete__: true } }, 'Restaurado').then(pintar));
+  $$('[data-res]', m).forEach(b => b.onclick = () => guardarCampos(D.eq[b.dataset.res], { baja: { __delete__: true } }, 'Restaurado').then(() => { publicarBajas(); pintar(); }));
   if (gen) {
     $$('tr[data-n]', m).forEach(tr => $$('select,input', tr).forEach(x => x.onchange = () => {
       const n = tr.dataset.n, u = copia(P[n]);
-      if (x.dataset.k === 'r') u.r = x.value; else if (x.dataset.k === 'a') u.a = x.checked; else { const s = new Set(u.cats || []); x.checked ? s.add(x.dataset.c) : s.delete(x.dataset.c); u.cats = [...s]; }
+      if (x.dataset.k === 'r') u.r = x.value; else if (x.dataset.k === 'a') u.a = x.checked; else if (x.dataset.k === 'baja') u.baja = x.checked; else { const s = new Set(u.cats || []); x.checked ? s.add(x.dataset.c) : s.delete(x.dataset.c); u.cats = [...s]; }
       const np = copia(P); np[n] = u; DB.doc('config/personal').set({ p: np }).then(() => toast('✅ Permisos guardados')).catch(e => toast('⚠ ' + (e.message || e)));
     }));
     $('#pAdd').onsubmit = ev => { ev.preventDefault(); const f = ev.target, n = f.n.value.trim(); if (P[n]) return toast('Esa nómina ya está');
@@ -1485,6 +1501,8 @@ function tareasAdmin() {
   // fichas públicas de los QR: se refrescan solas una vez al día cuando entra un administrador
   let t = 0; try { t = +localStorage.getItem('eq_pub_t') || 0; } catch (x) {}
   if (Date.now() - t > 20 * 3600000 && typeof firebase !== 'undefined') setTimeout(() => publicarFichasQR(false).catch(() => {}), 4000);
+  // registro central de bajas: se resincroniza al entrar quien puede dar de baja
+  if (puedeDarBaja() && typeof firebase !== 'undefined') setTimeout(() => publicarBajas().catch(() => {}), 5000);
 }
 // instalar como aplicación en la tablet, el celular o la PC
 let pedirInstalar = null;

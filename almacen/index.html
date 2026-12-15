@@ -658,6 +658,8 @@ function locHtml(it){
     S.maqsExiste = snap.exists; S.maqs = (snap.exists && (snap.data()||{}).m) || {};
     if (S.tab === 'maq') renderMaq();
   }, () => {});
+  // máquinas dadas de baja en la Base de Datos (registro central, lectura pública)
+  try { firebase.firestore().doc('publico/bajas').onSnapshot(s => { BAJAS = (s.exists && (s.data()||{}).m) || {}; recalcBajas(); if (S.tab === 'maq') renderMaq(); }, () => {}); } catch (e) {}
   db.doc('config/apariencia').onSnapshot(snap => {
     S.cfg = Object.assign({}, DEF, (snap.exists && snap.data()) || {});
     if (!S.draft) applyCfg(S.cfg); else sesInfo();
@@ -717,6 +719,12 @@ function renderAll(){
   if (S.sel) renderDrawer();
 }
 const norm = s => String(s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');
+// Registro central de BAJAS (lo publica la Base de Datos en publico/bajas). Una máquina dada
+// de baja deja de aparecer en el tablero de Máquinas. Las refacciones no se borran.
+let BAJAS = {}; const BAJASET = new Set();
+function recalcBajas(){ BAJASET.clear(); Object.keys(BAJAS).forEach(k => { BAJASET.add(k); const b = BAJAS[k]; if (b && b.claveN) BAJASET.add(b.claveN); }); }
+const compactoAL = s => norm(s).replace(/[^a-z0-9]/g,'');
+const esBajaMaq = n => { if (!BAJASET.size) return false; const c = compactoAL(n||''); return !!c && BAJASET.has(c); };
 function filtrados(){
   const q = norm($('q').value.trim()), fc = $('fCat').value, fs = $('fEstante').value, fe = $('fEst').value, ord = $('fOrd').value;
   const words = q.split(/\s+/).filter(Boolean);
@@ -787,6 +795,7 @@ function maquinas(){
     Object.assign(o, { n:r.n || o.n, cod:r.cod || o.cod || '', cat:r.cat || o.cat || 'GEN', area:r.area || '', nota:r.nota || '', reg:true });
   }
   for (const k in M) { const o = M[k]; o.al = o.items.filter(it => isAlert(estado(it))).length; o.con = o.items.filter(it => ex(it) > 0).length; }
+  if (BAJASET.size) for (const k in M) { if (esBajaMaq(M[k].n)) delete M[k]; }
   return M;
 }
 function renderMaq(){

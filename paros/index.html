@@ -489,6 +489,12 @@ const fdt = iso => iso ? new Date(iso).toLocaleString('es-MX',{day:'2-digit',mon
 const fday = d => d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
 function toast(t){ const el=$('toast'); el.textContent=t; el.hidden=false; clearTimeout(toast.h); toast.h=setTimeout(()=>el.hidden=true, Math.max(3200, t.length*60)); }
 const maqName = k => (S.maq[k] && S.maq[k].n) || k;
+// Registro central de BAJAS (lo publica la Base de Datos en publico/bajas). Si una máquina
+// se da de baja allá, aquí deja de aparecer para reportar paros. El histórico no se toca.
+let BAJAS = {}; const BAJASET = new Set();
+function recalcBajas(){ BAJASET.clear(); Object.keys(BAJAS).forEach(k => { BAJASET.add(k); const b = BAJAS[k]; if (b && b.claveN) BAJASET.add(b.claveN); }); }
+const compactoLI = s => norm(s).replace(/[^a-z0-9]/g,'');
+function esBaja(k){ if (!BAJASET.size) return false; const m = S.maq[k]||{}; return [compactoLI(k), compactoLI(m.n||''), compactoLI(m.cod||'')].some(c => c && BAJASET.has(c)); }
 const persona = n => S.per[n];
 const evById = id => S.evs.find(e => e.id === id) || S.pru.find(e => e.id === id);
 // alertas esperando técnico: fallas reales y pruebas de alarma
@@ -528,6 +534,8 @@ function ejemploX(){ $('aXEj').textContent = ($('aXNom').value.trim() || DEF_A.x
   db.doc('config/avisos').onSnapshot(s => { S.ntfy = (s.exists && (s.data()||{}).ntfy) || ''; if (S.view==='cfg') renderCfg(); }, () => {});
   db.doc('config/apariencia').onSnapshot(s => { S.apa = Object.assign({}, DEF_A, (s.exists && s.data()) || {}); if (!S.apaDraft) applyApa(S.apa); }, () => {});
   db.doc('estado/maquinas').onSnapshot(s => { S.est = (s.exists && (s.data()||{}).e) || {}; render(); }, () => {});
+  // máquinas dadas de baja en la Base de Datos (registro central, lectura pública)
+  try { firebase.firestore().doc('publico/bajas').onSnapshot(s => { BAJAS = (s.exists && (s.data()||{}).m) || {}; recalcBajas(); llenarMaquinas(); render(); }, () => {}); } catch (e) {}
   // las pruebas de alarma (prueba:true) van aparte: no cuentan como paro real
   db.collection('eventos').orderBy('t0','desc').limit(1000).onSnapshot(s => { const t = s.docs.map(d => Object.assign({ id:d.id }, d.data())); S.evs = t.filter(e => !e.prueba); S.pru = t.filter(e => e.prueba); render(); }, () => {});
   if (typeof agConectar === 'function') agConectar(db);
@@ -812,7 +820,7 @@ function sugerenciasHtml(k, texto, tipo, titulo, excluir){
 }
 
 // ---------- render
-function lista(){ return Object.keys(S.maq).filter(k => S.maq[k].a !== false).sort((a,b) => (S.maq[a].cat||'').localeCompare(S.maq[b].cat||'') || maqName(a).localeCompare(maqName(b),'es')); }
+function lista(){ return Object.keys(S.maq).filter(k => S.maq[k].a !== false && !esBaja(k)).sort((a,b) => (S.maq[a].cat||'').localeCompare(S.maq[b].cat||'') || maqName(a).localeCompare(maqName(b),'es')); }
 function estadoDe(k){ const e = S.est[k] || { st:'ok' }; const ev = e.ev ? evById(e.ev) : null; return { e, ev }; }
 function render(){
   if (S.view === 'tab') renderTablero();

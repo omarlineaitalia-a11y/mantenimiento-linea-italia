@@ -71,6 +71,14 @@ service cloud.firestore {
       allow read: if true;
       allow write: if esAdmin('equipos');
     }
+    // registro central de máquinas dadas de BAJA (Base de Datos): lo LEEN todas las apps sin sesión
+    // (Paros, Preventivo, Almacén las ocultan); lo escriben administradores de Base de Datos
+    // o quien el administrador autorice con el permiso "baja" en su personal.
+    match /publico/bajas {
+      allow read: if true;
+      allow write: if esAdmin('equipos')
+        || (enPersonal('equipos') && persona('equipos').get('baja', false) == true);
+    }
     // versión vigente de cada cuenta: la pública (por huella) sirve para entrar; la privada la revisan estas reglas
     match /acceso/publico {
       allow read: if true;
