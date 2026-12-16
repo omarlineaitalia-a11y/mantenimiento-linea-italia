@@ -204,7 +204,7 @@ td select{padding:4px;border:1px solid var(--linea);border-radius:5px;background
  <section id="s-cal">
   <div class="pr-head"><h1>Calificación integral del personal y registro de paros</h1><div class="ph"></div></div>
   <h2 class="noprint">Calificación integral: promedio de preventivo y paros (mitad y mitad)</h2>
-  <p class="sub">Paros (por duración): <b>menos de 5 h Excelente (100) · de 5 a 8 h Satisfactorio (50) · 8 h o más No aceptable (0) → se genera contramedida</b> para evitar la falla recurrente. El supervisor se evalúa con los paros de toda la planta.</p>
+  <p class="sub">Paros (por duración): <b>menos de 5 h Excelente (100) · de 5 a 8 h Satisfactorio (50) · 8 h o más No aceptable (0) → se genera contramedida</b> para evitar la falla recurrente. El supervisor se evalúa con los paros de toda la planta. Áreas generales (Jaime, Alejandro): su mitad correctiva es el <b>cumplimiento de fallas de áreas generales</b> (atendidas ÷ total del mes), no paros de máquina.</p>
   <p class="sub">Calificación final = promedio del cumplimiento del preventivo y el puntaje de paros (mitad y mitad: 50 % + 50 %). <b>97 o más: Excelente · 95: Satisfactorio · 90: Mínimo aceptable · menos de 90: Bajo desempeño.</b> Este nivel pasa automáticamente a la Evaluación de desempeño de cada técnico.</p>
   <div class="form noprint" style="grid-template-columns:2fr 1fr;align-items:end"><label>Imprimir reporte individual (calificación, cumplimiento, paros, desempeño y gráfica)<select id="impTec"></select></label><label>&nbsp;<button class="b-verde" id="bImpTec">🖨 Imprimir por técnico</button></label></div>
   <div class="tw" style="margin-bottom:8px"><table id="tCal"></table></div>
@@ -293,8 +293,8 @@ const PERSONAL_DEF = [
  { id: 'car', nombre: 'Carlos Alberto Martínez Jasso', nomina: '1162', puesto: 'Supervisor de Mantenimiento', area: '', tipo: 'supervisor', plan: true, externo: false, reporta: 'jefe' },
  { id: 'hum', nombre: 'Humberto Rubalcaba', nomina: '', puesto: 'Nuevos proyectos', area: 'Remodelaciones', tipo: 'apoyo', plan: false, externo: true, reporta: 'jefe' },
  { id: 'amar', nombre: 'Antonio Marín', nomina: '', puesto: 'Nuevos proyectos', area: 'Nuevos diseños', tipo: 'apoyo', plan: false, externo: true, reporta: 'hum' },
- { id: 'jai', nombre: 'Jaime Pacheco Lobatos', nomina: '4573', puesto: 'Técnico de mantenimiento', area: '', tipo: 'tecnico', plan: true, externo: false, reporta: 'car' },
- { id: 'ale', nombre: 'Alejandro Chávez Galicia', nomina: '4695', puesto: 'Técnico de mantenimiento', area: '', tipo: 'tecnico', plan: true, externo: false, reporta: 'car' },
+ { id: 'jai', nombre: 'Jaime Pacheco Lobatos', nomina: '4573', puesto: 'Técnico de áreas generales', area: 'Áreas generales', tipo: 'tecnico', plan: true, externo: false, reporta: 'car', ag: true },
+ { id: 'ale', nombre: 'Alejandro Chávez Galicia', nomina: '4695', puesto: 'Técnico de áreas generales', area: 'Áreas generales', tipo: 'tecnico', plan: true, externo: false, reporta: 'car', ag: true },
  { id: 'osc', nombre: 'Óscar David Cortez Lara', nomina: '4643', puesto: 'Técnico de mantenimiento', area: '', tipo: 'tecnico', plan: true, externo: false, reporta: 'car' },
  { id: 'gio', nombre: 'Giovanni Loera Martínez', nomina: '4647', puesto: 'Técnico de mantenimiento', area: '', tipo: 'tecnico', plan: true, externo: false, reporta: 'car' },
  { id: 'jac', nombre: 'Jacobo Daniel Esparza de Luna', nomina: '4767', puesto: 'Técnico de mantenimiento', area: '', tipo: 'tecnico', plan: true, externo: false, reporta: 'car' },
@@ -380,11 +380,12 @@ function ptsParo(min) { const k = clasParo(min).k, c = C(); return k === 'exc' ?
 function calc(p, m) {
  m = m || M(); const o = m.ord[p.id] || {}; const prog = +o.prog || 0, cump = +o.cump || 0;
  const pct = (o.cal != null && o.cal !== '' && !isNaN(+o.cal)) ? Math.min(+o.cal, 100) : (prog > 0 ? Math.min(cump / prog * 100, 100) : null);   // o.cal = calificación que manda Mantenimiento Preventivo
- const ps = p.tipo === 'supervisor' ? m.paros : m.paros.filter(x => x.tec === p.id); const mins = ps.reduce((a, x) => a + (+x.min || 0), 0);   // el supervisor (Jasso) se evalúa con los paros en general (toda la planta)
- const pts = ps.length ? ps.reduce((a, x) => a + ptsParo(x.min), 0) / ps.length : C().p_exc;
+ const esAG = !!p.ag, ag = m.agCumpl || null;
+ const ps = esAG ? [] : (p.tipo === 'supervisor' ? m.paros : m.paros.filter(x => x.tec === p.id)); const mins = ps.reduce((a, x) => a + (+x.min || 0), 0);   // supervisor (Jasso) = paros de toda la planta; áreas generales (Jaime/Ale) no entran en paros de máquina
+ const pts = esAG ? ((ag && ag.tot) ? ag.pct : C().p_exc) : (ps.length ? ps.reduce((a, x) => a + ptsParo(x.min), 0) / ps.length : C().p_exc);   // áreas generales: su mitad correctiva es el cumplimiento de fallas de áreas generales
  const fin = pct == null ? null : (pct * C().w_cum + pts * C().w_par) / (C().w_cum + C().w_par);
- const pendientes = ps.filter(x => clasParo(x.min).k === 'no' && !String(x.contra || '').trim()).length;
- return { prog, cump, pct, n: ps.length, mins, prom: ps.length ? mins / ps.length : 0, pts, fin, pendientes };
+ const pendientes = esAG ? 0 : ps.filter(x => clasParo(x.min).k === 'no' && !String(x.contra || '').trim()).length;
+ return { prog, cump, pct, n: ps.length, mins, prom: ps.length ? mins / ps.length : 0, pts, fin, pendientes, esAG, agAt: ag ? ag.at : 0, agTot: ag ? ag.tot : 0 };
 }
 function equipo(m) {
  m = m || M(); const L = plan().map(p => calc(p, m)), Ls = plan().filter(p => p.tipo !== 'supervisor').map(p => calc(p, m)); const sp = Ls.reduce((a, x) => a + x.prog, 0), sc = Ls.reduce((a, x) => a + Math.min(x.cump, x.prog), 0);   // el supervisor lleva las órdenes de todo el equipo: no se suma dos veces
@@ -450,7 +451,7 @@ function renderCal() {
  const m = M(), c = C();
  let h = `<tr><th>Nombre</th><th>Área</th><th>% cumplimiento preventivo</th><th>Peso ${c.w_cum} %</th><th>Paros</th><th>Minutos de paro</th><th>Promedio min/paro</th><th>Puntaje correctivo 🔧</th><th>Peso ${c.w_par} %</th><th>Calificación final</th><th>Desempeño</th><th>Contramedidas pendientes</th></tr>`;
  plan().forEach(p => { const r = calc(p, m); const wc = c.w_cum / (c.w_cum + c.w_par), wp = c.w_par / (c.w_cum + c.w_par);
-  h += `<tr><td class="l">${esc(p.nombre)}</td><td class="l">${esc(areaDe(p))}</td><td>${r.pct == null ? '—' : f1(r.pct) + ' %'}</td><td>${r.pct == null ? '—' : f1(r.pct * wc)}</td><td>${r.n}</td><td>${r.mins}</td><td>${r.n ? f1(r.prom) : '—'}</td><td>${f1(r.pts)}</td><td>${f1(r.pts * wp)}</td><td><b>${r.fin == null ? '—' : f1(r.fin)}</b></td><td>${badge(clasFin(r.fin))}</td><td>${r.pendientes ? `<span class="badge k-no">${r.pendientes}</span>` : '0'}</td></tr>`; });
+  h += `<tr><td class="l">${esc(p.nombre)}</td><td class="l">${esc(areaDe(p))}</td><td>${r.pct == null ? '—' : f1(r.pct) + ' %'}</td><td>${r.pct == null ? '—' : f1(r.pct * wc)}</td><td>${r.esAG ? 'AG ' + r.agAt + '/' + r.agTot + ' atend.' : r.n}</td><td>${r.esAG ? '—' : r.mins}</td><td>${r.esAG ? '—' : (r.n ? f1(r.prom) : '—')}</td><td>${f1(r.pts)}${r.esAG ? ' <span title="Cumplimiento de fallas de áreas generales">🏢</span>' : ''}</td><td>${f1(r.pts * wp)}</td><td><b>${r.fin == null ? '—' : f1(r.fin)}</b></td><td>${badge(clasFin(r.fin))}</td><td>${r.pendientes ? `<span class="badge k-no">${r.pendientes}</span>` : '0'}</td></tr>`; });
  const e = equipo(m);
  h += `<tr class="tot"><td class="l">PROMEDIO TOTAL DEL EQUIPO</td><td></td><td>${e.prom == null ? '—' : f1(e.prom) + ' %'}</td><td></td><td>${e.paros}</td><td>${e.mins}</td><td>${e.paros ? f1(e.mins / e.paros) : '—'}</td><td></td><td></td><td style="font-size:15px">${e.finProm == null ? '—' : f1(e.finProm)}</td><td>${badge(clasFin(e.finProm))}</td><td>${e.pend}</td></tr>`;
  $('#tCal').innerHTML = h;
@@ -824,9 +825,27 @@ const _renderBase = render;
 render = function () {
   _renderBase.apply(this, arguments);
   try { if (tab === 'cal') { ponerDonas('s-cal', 'tCal', 'cal'); pintarAviso(); } if (tab === 'cum') ponerDonas('s-cum', 'tCum', 'cum'); } catch (e) {}
-  if (cargado) syncParos(mesKey());
+  if (cargado) { syncParos(mesKey()); syncAG(mesKey()); }
 };
-setInterval(() => { if (cargado) { PAROS_SYNC.t = 0; syncParos(mesKey()); } }, 5 * 60000);
+setInterval(() => { if (cargado) { PAROS_SYNC.t = 0; syncParos(mesKey()); AG_SYNC.t = 0; syncAG(mesKey()); } }, 5 * 60000);
+// --- cumplimiento de fallas de áreas generales (apps/paros/ag, categoría AG) para Jaime y Alejandro ---
+const AG_SYNC = { k: '', t: 0, busy: false };
+async function syncAG(k) {
+  if (AG_SYNC.busy || typeof firebase === 'undefined' || !cargado) return;
+  if (AG_SYNC.k === k && Date.now() - AG_SYNC.t < 5 * 60000) return;
+  AG_SYNC.busy = true;
+  try {
+    const q = await firebase.firestore().collection('apps/paros/ag').get();
+    let tot = 0, at = 0;
+    q.docs.forEach(d => { const r = d.data() || {}; if (r.cat !== 'AG' || r.prueba) return; if (String(r.t0 || '').slice(0, 7) !== k) return; tot++; if (['terminada', 'cerrada'].includes(r.estado)) at++; });
+    const pct = tot ? Math.round(at / tot * 100) : null, m = M(k), prev = m.agCumpl || {};
+    AG_SYNC.k = k; AG_SYNC.t = Date.now();
+    if (prev.at !== at || prev.tot !== tot || prev.pct !== pct) { m.agCumpl = { at, tot, pct }; guardar(); _renderBase(); }
+  } catch (e) { AG_SYNC.k = k; AG_SYNC.t = Date.now(); }
+  finally { AG_SYNC.busy = false; }
+}
+// marca a Jaime y Alejandro como áreas generales (una sola vez)
+setInterval(function migrarAG() { if (!cargado || !S.crit || S.crit._agv1) return; ['jai', 'ale'].forEach(id => { const p = S.personal.find(x => x.id === id); if (p) { p.ag = true; if (!p.area) p.area = 'Áreas generales'; } }); S.crit._agv1 = true; guardar(); render(); }, 2500);
 </script>
 <style>
 .nivel{display:flex;align-items:center;gap:10px;margin-top:8px;padding:9px 12px;border-radius:12px;border:2px solid var(--c);background:color-mix(in srgb,var(--c) 18%,transparent);text-align:left}
