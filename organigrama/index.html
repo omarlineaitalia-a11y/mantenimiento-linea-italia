@@ -204,7 +204,7 @@ td select{padding:4px;border:1px solid var(--linea);border-radius:5px;background
  <section id="s-cal">
   <div class="pr-head"><h1>Calificación integral del personal y registro de paros</h1><div class="ph"></div></div>
   <h2 class="noprint">Calificación integral: promedio de preventivo y paros (mitad y mitad)</h2>
-  <p class="sub">Paros: <b>0 a 10 min Excelente · más de 10 y menos de 45 min Satisfactorio · 45 min o más No aceptable → se genera contramedida</b> para evitar la falla recurrente.</p>
+  <p class="sub">Paros (por duración): <b>menos de 5 h Excelente (100) · de 5 a 8 h Satisfactorio (50) · 8 h o más No aceptable (0) → se genera contramedida</b> para evitar la falla recurrente. El supervisor se evalúa con los paros de toda la planta.</p>
   <p class="sub">Calificación final = promedio del cumplimiento del preventivo y el puntaje de paros (mitad y mitad: 50 % + 50 %). <b>97 o más: Excelente · 95: Satisfactorio · 90: Mínimo aceptable · menos de 90: Bajo desempeño.</b> Este nivel pasa automáticamente a la Evaluación de desempeño de cada técnico.</p>
   <div class="form noprint" style="grid-template-columns:2fr 1fr;align-items:end"><label>Imprimir reporte individual (calificación, cumplimiento, paros, desempeño y gráfica)<select id="impTec"></select></label><label>&nbsp;<button class="b-verde" id="bImpTec">🖨 Imprimir por técnico</button></label></div>
   <div class="tw" style="margin-bottom:8px"><table id="tCal"></table></div>
@@ -219,7 +219,7 @@ td select{padding:4px;border:1px solid var(--linea);border-radius:5px;background
    <label>Técnico que atendió<select id="pTec"></select></label>
    <label>Minutos de paro<input type="number" id="pMin" min="0" step="1"></label>
    <label class="ancho">Falla<input id="pFalla" placeholder="Qué falló"></label>
-   <label class="ancho">Contramedida (obligatoria si es de 45 min o más)<input id="pContra" placeholder="Acción para que no se repita"></label>
+   <label class="ancho">Contramedida (obligatoria si es de 8 h o más)<input id="pContra" placeholder="Acción para que no se repita"></label>
    <label>&nbsp;<button class="b-verde" id="bAddParo">Agregar paro</button></label>
   </div>
   <datalist id="lMaq"></datalist>
@@ -308,7 +308,7 @@ const CATS_DEF = [
  { k: 'EBT', t: 'Eléctrico baja tensión', resp: 'ale' }, { k: 'EMT', t: 'Eléctrico media tensión', resp: 'car' },
  { k: 'EM', t: 'Equipo móvil', resp: 'jor' }, { k: 'EA', t: 'Equipo auxiliar', resp: 'pab' }
 ];
-const CRIT_DEF = { t_exc: 97, t_sat: 95, t_min: 90, w_cum: 50, w_par: 50, m_exc: 10, m_sat: 45, p_exc: 100, p_sat: 95, p_no: 80 };
+const CRIT_DEF = { t_exc: 97, t_sat: 95, t_min: 90, w_cum: 50, w_par: 50, m_exc: 300, m_sat: 480, p_exc: 100, p_sat: 50, p_no: 0 };
 const NIVELES = [
  { k: 'exc', t: 'Excelente', c: '#2e7d4f' }, { k: 'med', t: 'Satisfactorio', c: '#1f6fb2' },
  { k: 'min', t: 'Mínimo aceptable', c: '#c77c0e' }, { k: 'rec', t: 'Bajo desempeño', c: '#b3261e' }
@@ -380,7 +380,7 @@ function ptsParo(min) { const k = clasParo(min).k, c = C(); return k === 'exc' ?
 function calc(p, m) {
  m = m || M(); const o = m.ord[p.id] || {}; const prog = +o.prog || 0, cump = +o.cump || 0;
  const pct = (o.cal != null && o.cal !== '' && !isNaN(+o.cal)) ? Math.min(+o.cal, 100) : (prog > 0 ? Math.min(cump / prog * 100, 100) : null);   // o.cal = calificación que manda Mantenimiento Preventivo
- const ps = m.paros.filter(x => x.tec === p.id); const mins = ps.reduce((a, x) => a + (+x.min || 0), 0);
+ const ps = p.tipo === 'supervisor' ? m.paros : m.paros.filter(x => x.tec === p.id); const mins = ps.reduce((a, x) => a + (+x.min || 0), 0);   // el supervisor (Jasso) se evalúa con los paros en general (toda la planta)
  const pts = ps.length ? ps.reduce((a, x) => a + ptsParo(x.min), 0) / ps.length : C().p_exc;
  const fin = pct == null ? null : (pct * C().w_cum + pts * C().w_par) / (C().w_cum + C().w_par);
  const pendientes = ps.filter(x => clasParo(x.min).k === 'no' && !String(x.contra || '').trim()).length;
@@ -486,13 +486,13 @@ function renderGraf() {
  <div class="kpi"><div class="t">Promedio de cumplimiento del personal</div><div class="v">${e.prom == null ? '—' : f1(e.prom) + ' %'}</div></div>
  <div class="kpi"><div class="t">Calificación integral promedio</div><div class="v">${e.finProm == null ? '—' : f1(e.finProm)}</div></div>
  <div class="kpi a1"><div class="t">Paros registrados · minutos</div><div class="v">${e.paros} · ${e.mins}</div></div>
- <div class="kpi ${e.pend ? 'r1' : 'v1'}"><div class="t">Paros ≥ ${c.m_sat} min sin contramedida</div><div class="v">${e.pend}</div></div>`;
+ <div class="kpi ${e.pend ? 'r1' : 'v1'}"><div class="t">Paros ≥ ${c.m_sat / 60} h sin contramedida</div><div class="v">${e.pend}</div></div>`;
  const lin = (v, t, col) => ({ type: 'line', label: t, data: P.map(() => v), borderColor: col, borderDash: [6, 4], pointRadius: 0, borderWidth: 1.5 });
  chart('g1', { type: 'bar', data: { labels: lab, datasets: [{ label: '% cumplimiento', data: R.map(r => r.pct), backgroundColor: R.map(r => colK(clasPct(r.pct).k)) }, lin(c.t_exc, 'Excelente ' + c.t_exc + ' %', '#2e7d4f'), lin(c.t_sat, 'Satisfactorio ' + c.t_sat + ' %', '#1f6fb2'), lin(c.t_min, 'Mínimo ' + c.t_min + ' %', '#b3261e')] }, options: { maintainAspectRatio: false, scales: { y: { suggestedMin: 70, max: 100 } } } });
  chart('g2', { type: 'bar', data: { labels: lab, datasets: [{ label: 'Calificación final', data: R.map(r => r.fin), backgroundColor: R.map(r => colK(clasFin(r.fin).k)) }] }, options: { indexAxis: 'y', maintainAspectRatio: false, scales: { x: { suggestedMin: 70, max: 100 } }, plugins: { legend: { display: false } } } });
  chart('g3', { type: 'bar', data: { labels: lab, datasets: [{ label: 'Minutos de paro', data: R.map(r => r.mins), backgroundColor: '#c77c0e', yAxisID: 'y' }, { type: 'line', label: 'Número de paros', data: R.map(r => r.n), borderColor: '#1b2a4a', backgroundColor: '#1b2a4a', yAxisID: 'y1' }] }, options: { maintainAspectRatio: false, scales: { y: { beginAtZero: true, title: { display: true, text: 'min' } }, y1: { beginAtZero: true, position: 'right', grid: { drawOnChartArea: false }, ticks: { precision: 0 } } } } });
  const cnt = { exc: 0, sat: 0, no: 0 }; m.paros.forEach(x => cnt[clasParo(x.min).k]++);
- chart('g4', { type: 'doughnut', data: { labels: [`Excelente (0–${c.m_exc} min)`, `Satisfactorio (${c.m_exc}–${c.m_sat} min)`, `No aceptable (≥ ${c.m_sat} min)`], datasets: [{ data: [cnt.exc, cnt.sat, cnt.no], backgroundColor: ['#2e7d4f', '#1f6fb2', '#b3261e'] }] }, options: { maintainAspectRatio: false } });
+ chart('g4', { type: 'doughnut', data: { labels: [`Excelente (menos de ${c.m_exc / 60} h)`, `Satisfactorio (${c.m_exc / 60}–${c.m_sat / 60} h)`, `No aceptable (${c.m_sat / 60} h o más)`], datasets: [{ data: [cnt.exc, cnt.sat, cnt.no], backgroundColor: ['#2e7d4f', '#1f6fb2', '#b3261e'] }] }, options: { maintainAspectRatio: false } });
  const pm = {}; m.paros.forEach(x => { pm[x.maq || 'Sin máquina'] = (pm[x.maq || 'Sin máquina'] || 0) + (+x.min || 0); });
  const top = Object.entries(pm).sort((a, b) => b[1] - a[1]).slice(0, 10);
  chart('g5', { type: 'bar', data: { labels: top.map(x => x[0]), datasets: [{ label: 'Minutos', data: top.map(x => x[1]), backgroundColor: '#1b2a4a' }] }, options: { indexAxis: 'y', maintainAspectRatio: false, plugins: { legend: { display: false } } } });
@@ -585,7 +585,7 @@ function renderCfg() {
  S.personal.forEach((p, i) => { h += `<tr><td style="white-space:nowrap"><button class="b-gris mv" data-mv="${i}|-1" title="Subir">▲</button> <button class="b-gris mv" data-mv="${i}|1" title="Bajar">▼</button></td><td><input type="checkbox" data-vis="${i}" ${p.oculto ? '' : 'checked'}></td><td><input class="w" data-per="${i}" data-c="nombre" value="${esc(p.nombre)}"></td><td><input data-per="${i}" data-c="nomina" value="${esc(p.nomina)}"></td><td><input class="w" data-per="${i}" data-c="puesto" value="${esc(p.puesto)}"></td><td><input class="w" data-per="${i}" data-c="area" value="${esc(p.area)}"></td><td><select data-per="${i}" data-c="tipo">${['gerente', 'jefe', 'supervisor', 'apoyo', 'tecnico'].map(t => `<option ${p.tipo === t ? 'selected' : ''}>${t}</option>`).join('')}</select></td><td><select data-per="${i}" data-c="reporta"><option value="">—</option>${S.personal.filter(x => x.id !== p.id).map(x => `<option value="${x.id}" ${p.reporta === x.id ? 'selected' : ''}>${esc(x.nombre)}</option>`).join('')}</select></td><td><input type="checkbox" data-per="${i}" data-c="externo" ${p.externo ? 'checked' : ''}></td><td><input type="checkbox" data-per="${i}" data-c="plan" ${p.plan ? 'checked' : ''}></td><td><button class="b-gris" data-delper="${i}">Quitar</button></td></tr>`; });
  $('#tPer').innerHTML = h;
  const c = C(); const fila = (k, t) => `<tr><td class="l">${t}</td><td><input type="number" data-crit="${k}" value="${c[k]}"></td></tr>`;
- $('#tCrit').innerHTML = '<tr><th>Criterio</th><th>Valor</th></tr>' + fila('t_exc', 'Cumplimiento Excelente desde (%)') + fila('t_sat', 'Cumplimiento Satisfactorio desde (%)') + fila('t_min', 'Cumplimiento Mínimo aceptable desde (%)') + fila('w_cum', 'Peso del cumplimiento preventivo (%)') + fila('w_par', 'Peso de los paros (%)') + fila('m_exc', 'Paro Excelente hasta (min)') + fila('m_sat', 'Paro No aceptable desde (min)') + fila('p_exc', 'Puntos por paro Excelente (y sin paros)') + fila('p_sat', 'Puntos por paro Satisfactorio') + fila('p_no', 'Puntos por paro No aceptable');
+ $('#tCrit').innerHTML = '<tr><th>Criterio</th><th>Valor</th></tr>' + fila('t_exc', 'Cumplimiento Excelente desde (%)') + fila('t_sat', 'Cumplimiento Satisfactorio desde (%)') + fila('t_min', 'Cumplimiento Mínimo aceptable desde (%)') + fila('w_cum', 'Peso del cumplimiento preventivo (%)') + fila('w_par', 'Peso de los paros (%)') + fila('m_exc', 'Paro Excelente hasta (min · 300 = 5 h)') + fila('m_sat', 'Paro No aceptable desde (min · 480 = 8 h)') + fila('p_exc', 'Puntos por paro Excelente (y sin paros)') + fila('p_sat', 'Puntos por paro Satisfactorio (5–8 h)') + fila('p_no', 'Puntos por paro No aceptable (8 h+)');
 }
 
 /* ---------- general ---------- */
@@ -626,7 +626,7 @@ document.addEventListener('change', e => {
 $('#bAddParo').addEventListener('click', async () => {
  const min = $('#pMin').value, maq = $('#pMaq').value.trim(), contra = $('#pContra').value.trim();
  if (min === '' || !maq) { alert('Captura la máquina y los minutos de paro.'); return; }
- if (+min >= C().m_sat && !contra && !(await confirmarApp({ titulo: 'Confirmar', texto: `El paro es de ${C().m_sat} min o más (No aceptable) y requiere contramedida. ¿Guardarlo como PENDIENTE de contramedida?` }))) return;
+ if (+min >= C().m_sat && !contra && !(await confirmarApp({ titulo: 'Confirmar', texto: `El paro es de ${C().m_sat / 60} h o más (No aceptable) y requiere contramedida. ¿Guardarlo como PENDIENTE de contramedida?` }))) return;
  M().paros.push({ fecha: $('#pFecha').value, maq, tec: $('#pTec').value, min: +min, falla: $('#pFalla').value.trim(), contra });
  guardar(); ['#pMin', '#pFalla', '#pContra'].forEach(s => $(s).value = ''); renderCal();
 });
@@ -668,7 +668,7 @@ $('#bXls').addEventListener('click', async () => {
  const e = equipo(m), R = plan().map(p => [p, calc(p, m)]);
  // Resumen
  let ws = hoja('Resumen', 'RESUMEN DE DESEMPEÑO DE MANTENIMIENTO', [['Indicador', 48], ['Valor', 22], ['Clasificación', 22]]);
- filas(ws, [['Cumplimiento total del plan mensual (equipo)', e.pctTot == null ? '—' : +e.pctTot.toFixed(1) + ' %', clasPct(e.pctTot).t], ['Promedio de cumplimiento del personal', e.prom == null ? '—' : +e.prom.toFixed(1) + ' %', clasPct(e.prom).t], ['Calificación integral promedio (promedio: 50 % preventivo + 50 % paros)', e.finProm == null ? '—' : +e.finProm.toFixed(1), clasFin(e.finProm).t], ['Proyectos nuevos (en proceso / terminados / total)', S.proyectos.filter(x => x.estado === 'En proceso').length + ' / ' + S.proyectos.filter(x => x.estado === 'Terminado').length + ' / ' + S.proyectos.length, ''], ['Órdenes programadas / cumplidas', e.prog + ' / ' + e.cump, ''], ['Paros registrados', e.paros, ''], ['Minutos de paro', e.mins, ''], ['Paros de ' + c.m_sat + ' min o más sin contramedida', e.pend, e.pend ? 'Atender' : 'OK'], ['Criterio de cumplimiento', `${c.t_exc} % Excelente · ${c.t_sat} % Satisfactorio · ${c.t_min} % Mínimo`, ''], ['Criterio de paros', `0–${c.m_exc} min Excelente · hasta ${c.m_sat} min Satisfactorio · ${c.m_sat}+ No aceptable`, '']], 5);
+ filas(ws, [['Cumplimiento total del plan mensual (equipo)', e.pctTot == null ? '—' : +e.pctTot.toFixed(1) + ' %', clasPct(e.pctTot).t], ['Promedio de cumplimiento del personal', e.prom == null ? '—' : +e.prom.toFixed(1) + ' %', clasPct(e.prom).t], ['Calificación integral promedio (promedio: 50 % preventivo + 50 % paros)', e.finProm == null ? '—' : +e.finProm.toFixed(1), clasFin(e.finProm).t], ['Proyectos nuevos (en proceso / terminados / total)', S.proyectos.filter(x => x.estado === 'En proceso').length + ' / ' + S.proyectos.filter(x => x.estado === 'Terminado').length + ' / ' + S.proyectos.length, ''], ['Órdenes programadas / cumplidas', e.prog + ' / ' + e.cump, ''], ['Paros registrados', e.paros, ''], ['Minutos de paro', e.mins, ''], ['Paros de ' + (c.m_sat / 60) + ' h o más sin contramedida', e.pend, e.pend ? 'Atender' : 'OK'], ['Criterio de cumplimiento', `${c.t_exc} % Excelente · ${c.t_sat} % Satisfactorio · ${c.t_min} % Mínimo`, ''], ['Criterio de paros', `menos de ${c.m_exc / 60} h Excelente · de ${c.m_exc / 60} a ${c.m_sat / 60} h Satisfactorio · ${c.m_sat / 60} h+ No aceptable`, '']], 5);
  // Personal y evaluación
  ws = hoja('Organigrama y evaluación', 'ORGANIGRAMA Y EVALUACIÓN DE DESEMPEÑO', [['Puesto', 26], ['Nombre', 34], ['Nómina', 10], ['Área / categoría', 40], ['Reporta a', 30], ['Evaluación', 20], ['Comentario / plan de mejora', 50]]);
  const jefe = S.personal.find(p => p.tipo === 'jefe'), gte = S.personal.find(p => p.tipo === 'gerente');
@@ -958,7 +958,7 @@ renderCfg = function () {
 };
 document.addEventListener('change', e => { const s = e.target.closest('[data-medcorr]'); if (!s) return; const p = S.personal.find(x => x.id === s.dataset.medcorr); if (p) { p.medCorr = s.value; guardar(); } });
 // niveles nuevos y 50/50 — promedio simple preventivo+paros (una sola vez; después se cambian en Criterios)
-setInterval(function migrarCrit() { if (!cargado || !S.crit || S.crit._v6) return; Object.assign(S.crit, { t_exc: 90, t_sat: 80, t_min: 70, w_cum: 50, w_par: 50, _v6: true }); guardar(); render(); }, 2000);
+setInterval(function migrarCrit() { if (!cargado || !S.crit || S.crit._v7) return; Object.assign(S.crit, { t_exc: 90, t_sat: 80, t_min: 70, w_cum: 50, w_par: 50, m_exc: 300, m_sat: 480, p_exc: 100, p_sat: 50, p_no: 0, _v7: true }); guardar(); render(); }, 2000);
 setInterval(() => { if (cargado) cargarCorr(mesKey(), true); }, 5 * 60000);
 </script>
 <style>
