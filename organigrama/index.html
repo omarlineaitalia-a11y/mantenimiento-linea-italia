@@ -187,7 +187,7 @@ td select{padding:4px;border:1px solid var(--linea);border-radius:5px;background
  <section id="s-ev">
   <div class="pr-head"><h1>Evaluación de desempeño · Mantenimiento</h1><div class="ph"></div></div>
   <h2 class="noprint">Evaluación de desempeño</h2>
-  <p class="sub noprint">El nivel de cada técnico se toma <b>automáticamente</b> de su calificación en Calificación y paros (60 % preventivo + 40 % paros). Al Jefe de Mantenimiento (no tiene plan mensual) se le marca a mano. Anota un comentario o plan de mejora. Se guarda por periodo. Usa "Imprimir / PDF" para entregarlo a dirección.</p>
+  <p class="sub noprint">El nivel de cada técnico se toma <b>automáticamente</b> de su calificación en Calificación y paros (promedio: 50 % preventivo + 50 % paros). Al Jefe de Mantenimiento (no tiene plan mensual) se le marca a mano. Anota un comentario o plan de mejora. Se guarda por periodo. Usa "Imprimir / PDF" para entregarlo a dirección.</p>
   <div class="leyenda" id="leyEv"></div>
   <div id="orgB"></div>
   <div class="firmas"><div>Evaluó: Edgar Adrián Martínez Martínez<br>Gerente</div><div>Amílcar Omar Andraca Herrera<br>Jefe de Mantenimiento</div></div>
@@ -203,13 +203,13 @@ td select{padding:4px;border:1px solid var(--linea);border-radius:5px;background
 
  <section id="s-cal">
   <div class="pr-head"><h1>Calificación integral del personal y registro de paros</h1><div class="ph"></div></div>
-  <h2 class="noprint">Calificación integral: 60 % preventivo + 40 % paros</h2>
+  <h2 class="noprint">Calificación integral: promedio de preventivo y paros (mitad y mitad)</h2>
   <p class="sub">Paros: <b>0 a 10 min Excelente · más de 10 y menos de 45 min Satisfactorio · 45 min o más No aceptable → se genera contramedida</b> para evitar la falla recurrente.</p>
-  <p class="sub">Calificación final = 60 % del cumplimiento del preventivo + 40 % del puntaje de paros. <b>97 o más: Excelente · 95: Satisfactorio · 90: Mínimo aceptable · menos de 90: Bajo desempeño.</b> Este nivel pasa automáticamente a la Evaluación de desempeño de cada técnico.</p>
+  <p class="sub">Calificación final = promedio del cumplimiento del preventivo y el puntaje de paros (mitad y mitad: 50 % + 50 %). <b>97 o más: Excelente · 95: Satisfactorio · 90: Mínimo aceptable · menos de 90: Bajo desempeño.</b> Este nivel pasa automáticamente a la Evaluación de desempeño de cada técnico.</p>
   <div class="form noprint" style="grid-template-columns:2fr 1fr;align-items:end"><label>Imprimir reporte individual (calificación, cumplimiento, paros, desempeño y gráfica)<select id="impTec"></select></label><label>&nbsp;<button class="b-verde" id="bImpTec">🖨 Imprimir por técnico</button></label></div>
   <div class="tw" style="margin-bottom:8px"><table id="tCal"></table></div>
   <h2 style="margin-top:14px">Promedio total por nivel de desempeño</h2>
-  <p class="sub">Calificación de 0 a 100: el 60 % viene del cumplimiento del preventivo y el 40 % de los paros. El promedio de cada técnico define su nivel; el promedio de todos define el nivel del equipo.</p>
+  <p class="sub">Calificación de 0 a 100: es el promedio del cumplimiento del preventivo y de los paros (mitad y mitad). El promedio de cada técnico define su nivel; el promedio de todos define el nivel del equipo.</p>
   <div id="escala"></div>
   <div class="tw" style="margin-bottom:14px"><table id="tProm"></table></div>
   <h2>Registro de paros de máquina</h2>
@@ -233,7 +233,7 @@ td select{padding:4px;border:1px solid var(--linea);border-radius:5px;background
   <div class="kpis" id="kpis"></div>
   <div class="graf">
    <div class="gc"><h3>Cumplimiento de preventivo por técnico</h3><div class="cv"><canvas id="g1"></canvas></div></div>
-   <div class="gc"><h3>Calificación integral por técnico (60 % preventivo + 40 % paros)</h3><div class="cv"><canvas id="g2"></canvas></div></div>
+   <div class="gc"><h3>Calificación integral por técnico (promedio: 50 % preventivo + 50 % paros)</h3><div class="cv"><canvas id="g2"></canvas></div></div>
    <div class="gc"><h3>Minutos de paro y número de paros por técnico</h3><div class="cv"><canvas id="g3"></canvas></div></div>
    <div class="gc"><h3>Paros por clasificación</h3><div class="cv"><canvas id="g4"></canvas></div></div>
    <div class="gc"><h3>Minutos de paro por máquina (top 10)</h3><div class="cv"><canvas id="g5"></canvas></div></div>
@@ -308,7 +308,7 @@ const CATS_DEF = [
  { k: 'EBT', t: 'Eléctrico baja tensión', resp: 'ale' }, { k: 'EMT', t: 'Eléctrico media tensión', resp: 'car' },
  { k: 'EM', t: 'Equipo móvil', resp: 'jor' }, { k: 'EA', t: 'Equipo auxiliar', resp: 'pab' }
 ];
-const CRIT_DEF = { t_exc: 97, t_sat: 95, t_min: 90, w_cum: 60, w_par: 40, m_exc: 10, m_sat: 45, p_exc: 100, p_sat: 95, p_no: 80 };
+const CRIT_DEF = { t_exc: 97, t_sat: 95, t_min: 90, w_cum: 50, w_par: 50, m_exc: 10, m_sat: 45, p_exc: 100, p_sat: 95, p_no: 80 };
 const NIVELES = [
  { k: 'exc', t: 'Excelente', c: '#2e7d4f' }, { k: 'med', t: 'Satisfactorio', c: '#1f6fb2' },
  { k: 'min', t: 'Mínimo aceptable', c: '#c77c0e' }, { k: 'rec', t: 'Bajo desempeño', c: '#b3261e' }
@@ -370,9 +370,9 @@ function promedio4(m) {
  const avg = (a, f) => a.length ? a.reduce((s, x) => s + f(x), 0) / a.length : null;
  const rango = { exc: `${c.t_exc} a 100`, med: `${c.t_sat} a ${(c.t_exc - 0.1).toFixed(1)}`, min: `${c.t_min} a ${(c.t_sat - 0.1).toFixed(1)}`, rec: `0 a ${(c.t_min - 0.1).toFixed(1)}` };
  const crit = { exc: `Cumple el ${c.w_cum} % del preventivo y el ${c.w_par} % de paros`, med: 'Depende del promedio: arriba del mínimo, abajo de Excelente', min: `Depende del promedio: el mínimo es ${c.t_min}`, rec: `Por debajo del mínimo (${c.t_min})` };
- const filas = NIVELES.map(n => { const a = G[n.k]; return { k: n.k, t: n.t, rango: rango[n.k], crit: crit[n.k], n: a.length, nombres: a.map(x => x.p.nombre).join(', '), prev: avg(a, x => x.r.pct * wc), par: avg(a, x => x.r.pts * wp), cal: avg(a, x => x.r.fin) }; });
+ const filas = NIVELES.map(n => { const a = G[n.k]; return { k: n.k, t: n.t, rango: rango[n.k], crit: crit[n.k], n: a.length, nombres: a.map(x => x.p.nombre).join(', '), prev: avg(a, x => x.r.pct), par: avg(a, x => x.r.pts), cal: avg(a, x => x.r.fin) }; });
  const todos = [].concat(G.exc, G.med, G.min, G.rec);
- return { filas, tot: { n: todos.length, prev: avg(todos, x => x.r.pct * wc), par: avg(todos, x => x.r.pts * wp), cal: avg(todos, x => x.r.fin) } };
+ return { filas, tot: { n: todos.length, prev: avg(todos, x => x.r.pct), par: avg(todos, x => x.r.pts), cal: avg(todos, x => x.r.fin) } };
 }
 const txtNivel = ef => ef.n ? NIVELES.find(x => x.k === ef.n).t + (ef.auto ? ' (automático por calificación)' : '') : 'Sin evaluar';
 function clasParo(min) { const c = C(); min = +min || 0; if (min <= c.m_exc) return { k: 'exc', t: 'Excelente' }; if (min < c.m_sat) return { k: 'sat', t: 'Satisfactorio' }; return { k: 'no', t: 'No aceptable' }; }
@@ -455,7 +455,7 @@ function renderCal() {
  h += `<tr class="tot"><td class="l">PROMEDIO TOTAL DEL EQUIPO</td><td></td><td>${e.prom == null ? '—' : f1(e.prom) + ' %'}</td><td></td><td>${e.paros}</td><td>${e.mins}</td><td>${e.paros ? f1(e.mins / e.paros) : '—'}</td><td></td><td></td><td style="font-size:15px">${e.finProm == null ? '—' : f1(e.finProm)}</td><td>${badge(clasFin(e.finProm))}</td><td>${e.pend}</td></tr>`;
  $('#tCal').innerHTML = h;
  const P4 = promedio4(m);
- let t2 = `<tr><th>Nivel de desempeño</th><th>Rango de calificación</th><th>Criterio</th><th>Técnicos</th><th>Nombres</th><th>Promedio preventivo (de ${c.w_cum})</th><th>Promedio paros (de ${c.w_par})</th><th>Promedio calificación</th></tr>`;
+ let t2 = `<tr><th>Nivel de desempeño</th><th>Rango de calificación</th><th>Criterio</th><th>Técnicos</th><th>Nombres</th><th>Promedio preventivo</th><th>Promedio paros</th><th>Promedio total (preventivo + paros ÷ 2)</th></tr>`;
  P4.filas.forEach(f => { t2 += `<tr><td class="l"><span class="badge k-${MAPK[f.k]}">${f.t}</span></td><td>${f.rango}</td><td class="l">${f.crit}</td><td>${f.n}</td><td class="l" style="font-size:11.5px">${esc(f.nombres)}</td><td>${f1(f.prev)}</td><td>${f1(f.par)}</td><td><b>${f1(f.cal)}</b></td></tr>`; });
  t2 += `<tr class="tot"><td class="l">PROMEDIO TOTAL DEL EQUIPO</td><td colspan="2" class="l">Promedio de todos los técnicos calificados</td><td>${P4.tot.n}</td><td></td><td>${f1(P4.tot.prev)}</td><td>${f1(P4.tot.par)}</td><td style="font-size:15px">${f1(P4.tot.cal)} ${badge(clasFin(P4.tot.cal))}</td></tr>`;
  $('#tProm').innerHTML = t2;
@@ -668,7 +668,7 @@ $('#bXls').addEventListener('click', async () => {
  const e = equipo(m), R = plan().map(p => [p, calc(p, m)]);
  // Resumen
  let ws = hoja('Resumen', 'RESUMEN DE DESEMPEÑO DE MANTENIMIENTO', [['Indicador', 48], ['Valor', 22], ['Clasificación', 22]]);
- filas(ws, [['Cumplimiento total del plan mensual (equipo)', e.pctTot == null ? '—' : +e.pctTot.toFixed(1) + ' %', clasPct(e.pctTot).t], ['Promedio de cumplimiento del personal', e.prom == null ? '—' : +e.prom.toFixed(1) + ' %', clasPct(e.prom).t], ['Calificación integral promedio (60 % preventivo + 40 % paros)', e.finProm == null ? '—' : +e.finProm.toFixed(1), clasFin(e.finProm).t], ['Proyectos nuevos (en proceso / terminados / total)', S.proyectos.filter(x => x.estado === 'En proceso').length + ' / ' + S.proyectos.filter(x => x.estado === 'Terminado').length + ' / ' + S.proyectos.length, ''], ['Órdenes programadas / cumplidas', e.prog + ' / ' + e.cump, ''], ['Paros registrados', e.paros, ''], ['Minutos de paro', e.mins, ''], ['Paros de ' + c.m_sat + ' min o más sin contramedida', e.pend, e.pend ? 'Atender' : 'OK'], ['Criterio de cumplimiento', `${c.t_exc} % Excelente · ${c.t_sat} % Satisfactorio · ${c.t_min} % Mínimo`, ''], ['Criterio de paros', `0–${c.m_exc} min Excelente · hasta ${c.m_sat} min Satisfactorio · ${c.m_sat}+ No aceptable`, '']], 5);
+ filas(ws, [['Cumplimiento total del plan mensual (equipo)', e.pctTot == null ? '—' : +e.pctTot.toFixed(1) + ' %', clasPct(e.pctTot).t], ['Promedio de cumplimiento del personal', e.prom == null ? '—' : +e.prom.toFixed(1) + ' %', clasPct(e.prom).t], ['Calificación integral promedio (promedio: 50 % preventivo + 50 % paros)', e.finProm == null ? '—' : +e.finProm.toFixed(1), clasFin(e.finProm).t], ['Proyectos nuevos (en proceso / terminados / total)', S.proyectos.filter(x => x.estado === 'En proceso').length + ' / ' + S.proyectos.filter(x => x.estado === 'Terminado').length + ' / ' + S.proyectos.length, ''], ['Órdenes programadas / cumplidas', e.prog + ' / ' + e.cump, ''], ['Paros registrados', e.paros, ''], ['Minutos de paro', e.mins, ''], ['Paros de ' + c.m_sat + ' min o más sin contramedida', e.pend, e.pend ? 'Atender' : 'OK'], ['Criterio de cumplimiento', `${c.t_exc} % Excelente · ${c.t_sat} % Satisfactorio · ${c.t_min} % Mínimo`, ''], ['Criterio de paros', `0–${c.m_exc} min Excelente · hasta ${c.m_sat} min Satisfactorio · ${c.m_sat}+ No aceptable`, '']], 5);
  // Personal y evaluación
  ws = hoja('Organigrama y evaluación', 'ORGANIGRAMA Y EVALUACIÓN DE DESEMPEÑO', [['Puesto', 26], ['Nombre', 34], ['Nómina', 10], ['Área / categoría', 40], ['Reporta a', 30], ['Evaluación', 20], ['Comentario / plan de mejora', 50]]);
  const jefe = S.personal.find(p => p.tipo === 'jefe'), gte = S.personal.find(p => p.tipo === 'gerente');
@@ -683,7 +683,7 @@ $('#bXls').addEventListener('click', async () => {
  filas(ws, R.map(([p, r]) => [p.nombre, areaDe(p), r.pct == null ? null : +r.pct.toFixed(1), r.n, r.mins, r.n ? +r.prom.toFixed(1) : null, +r.pts.toFixed(1), r.fin == null ? null : +r.fin.toFixed(1), clasFin(r.fin).t, r.pendientes]).concat([['PROMEDIO TOTAL DEL EQUIPO', '', e.prom == null ? null : +e.prom.toFixed(1), e.paros, e.mins, e.paros ? +(e.mins / e.paros).toFixed(1) : null, '', e.finProm == null ? null : +e.finProm.toFixed(1), clasFin(e.finProm).t, e.pend]]), 5);
  R.forEach(([p, r], i) => pintar(ws, 5 + i, 9, clasFin(r.fin).k)); pintar(ws, 5 + R.length, 9, clasFin(e.finProm).k); ws.getRow(5 + R.length).font = { bold: true };
  { const P4 = promedio4(m), r0 = 8 + R.length; ws.getCell(r0, 1).value = 'PROMEDIO TOTAL POR NIVEL DE DESEMPEÑO'; ws.getCell(r0, 1).font = { bold: true, size: 12 };
-  ['Nivel', 'Rango de calificación', 'Técnicos', 'Nombres', 'Promedio preventivo (de ' + c.w_cum + ')', 'Promedio paros (de ' + c.w_par + ')', 'Promedio calificación', 'Criterio'].forEach((h, j) => { const cc = ws.getCell(r0 + 1, j + 1); cc.value = h; cc.font = { bold: true, color: { argb: 'FFFFFFFF' } }; cc.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: VERDE } }; cc.alignment = { wrapText: true, horizontal: 'center' }; });
+  ['Nivel', 'Rango de calificación', 'Técnicos', 'Nombres', 'Promedio preventivo', 'Promedio paros', 'Promedio total (prev + paros / 2)', 'Criterio'].forEach((h, j) => { const cc = ws.getCell(r0 + 1, j + 1); cc.value = h; cc.font = { bold: true, color: { argb: 'FFFFFFFF' } }; cc.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: VERDE } }; cc.alignment = { wrapText: true, horizontal: 'center' }; });
   const rnd = v => v == null ? null : +v.toFixed(1);
   filas(ws, P4.filas.map(f => [f.t, f.rango, f.n, f.nombres, rnd(f.prev), rnd(f.par), rnd(f.cal), f.crit]).concat([['PROMEDIO TOTAL DEL EQUIPO', clasFin(P4.tot.cal).t, P4.tot.n, '', rnd(P4.tot.prev), rnd(P4.tot.par), rnd(P4.tot.cal), '']]), r0 + 2);
   P4.filas.forEach((f, i) => pintar(ws, r0 + 2 + i, 1, MAPK[f.k])); pintar(ws, r0 + 6, 2, clasFin(P4.tot.cal).k); ws.getRow(r0 + 6).font = { bold: true }; }
@@ -957,8 +957,8 @@ renderCfg = function () {
     S.personal.filter(p => p.plan).map(p => '<tr><td class="l">' + esc(p.nombre) + '</td><td class="l">' + esc(p.puesto || '') + '</td><td><select data-medcorr="' + p.id + '">' + Object.entries(MODOS_CORR).map(([k, t]) => '<option value="' + k + '"' + (modoCorr(p) === k ? ' selected' : '') + '>' + t + '</option>').join('') + '</select></td></tr>').join('') + '</table></div>';
 };
 document.addEventListener('change', e => { const s = e.target.closest('[data-medcorr]'); if (!s) return; const p = S.personal.find(x => x.id === s.dataset.medcorr); if (p) { p.medCorr = s.value; guardar(); } });
-// niveles nuevos y 60/40 (una sola vez; después se cambian en Criterios)
-setInterval(function migrarCrit() { if (!cargado || !S.crit || S.crit._v5) return; Object.assign(S.crit, { t_exc: 90, t_sat: 80, t_min: 70, w_cum: 60, w_par: 40, _v5: true }); guardar(); render(); }, 2000);
+// niveles nuevos y 50/50 — promedio simple preventivo+paros (una sola vez; después se cambian en Criterios)
+setInterval(function migrarCrit() { if (!cargado || !S.crit || S.crit._v6) return; Object.assign(S.crit, { t_exc: 90, t_sat: 80, t_min: 70, w_cum: 50, w_par: 50, _v6: true }); guardar(); render(); }, 2000);
 setInterval(() => { if (cargado) cargarCorr(mesKey(), true); }, 5 * 60000);
 </script>
 <style>
