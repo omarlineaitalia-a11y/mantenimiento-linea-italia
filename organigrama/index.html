@@ -204,7 +204,7 @@ td select{padding:4px;border:1px solid var(--linea);border-radius:5px;background
  <section id="s-cal">
   <div class="pr-head"><h1>Calificación integral del personal y registro de paros</h1><div class="ph"></div></div>
   <h2 class="noprint">Calificación integral: promedio de preventivo y paros (mitad y mitad)</h2>
-  <p class="sub">Paros (por duración): <b>menos de 5 h Excelente (100) · de 5 a 8 h Satisfactorio (50) · 8 h o más No aceptable (0) → se genera contramedida</b> para evitar la falla recurrente. El supervisor se evalúa con los paros de toda la planta. Áreas generales (Jaime, Alejandro): su mitad correctiva es el <b>cumplimiento de fallas de áreas generales</b> (atendidas ÷ total del mes), no paros de máquina.</p>
+  <p class="sub">Paros (por duración): <b>menos de 5 h Excelente (100) · de 5 a 8 h Satisfactorio (50) · 8 h o más No aceptable (0) → se genera contramedida</b> para evitar la falla recurrente. El supervisor se evalúa con los paros de toda la planta. Áreas generales (Jaime, Alejandro): su mitad correctiva es el <b>cumplimiento de requerimientos de áreas generales</b> (todos los del tablero: atendidos ÷ total del mes), no paros de máquina.</p>
   <p class="sub">Calificación final = promedio del cumplimiento del preventivo y el puntaje de paros (mitad y mitad: 50 % + 50 %). <b>97 o más: Excelente · 95: Satisfactorio · 90: Mínimo aceptable · menos de 90: Bajo desempeño.</b> Este nivel pasa automáticamente a la Evaluación de desempeño de cada técnico.</p>
   <div class="form noprint" style="grid-template-columns:2fr 1fr;align-items:end"><label>Imprimir reporte individual (calificación, cumplimiento, paros, desempeño y gráfica)<select id="impTec"></select></label><label>&nbsp;<button class="b-verde" id="bImpTec">🖨 Imprimir por técnico</button></label></div>
   <div class="tw" style="margin-bottom:8px"><table id="tCal"></table></div>
@@ -451,7 +451,7 @@ function renderCal() {
  const m = M(), c = C();
  let h = `<tr><th>Nombre</th><th>Área</th><th>% cumplimiento preventivo</th><th>Peso ${c.w_cum} %</th><th>Paros</th><th>Minutos de paro</th><th>Promedio min/paro</th><th>Puntaje correctivo 🔧</th><th>Peso ${c.w_par} %</th><th>Calificación final</th><th>Desempeño</th><th>Contramedidas pendientes</th></tr>`;
  plan().forEach(p => { const r = calc(p, m); const wc = c.w_cum / (c.w_cum + c.w_par), wp = c.w_par / (c.w_cum + c.w_par);
-  h += `<tr><td class="l">${esc(p.nombre)}</td><td class="l">${esc(areaDe(p))}</td><td>${r.pct == null ? '—' : f1(r.pct) + ' %'}</td><td>${r.pct == null ? '—' : f1(r.pct * wc)}</td><td>${r.esAG ? 'AG ' + r.agAt + '/' + r.agTot + ' atend.' : r.n}</td><td>${r.esAG ? '—' : r.mins}</td><td>${r.esAG ? '—' : (r.n ? f1(r.prom) : '—')}</td><td>${f1(r.pts)}${r.esAG ? ' <span title="Cumplimiento de fallas de áreas generales">🏢</span>' : ''}</td><td>${f1(r.pts * wp)}</td><td><b>${r.fin == null ? '—' : f1(r.fin)}</b></td><td>${badge(clasFin(r.fin))}</td><td>${r.pendientes ? `<span class="badge k-no">${r.pendientes}</span>` : '0'}</td></tr>`; });
+  h += `<tr><td class="l">${esc(p.nombre)}</td><td class="l">${esc(areaDe(p))}</td><td>${r.pct == null ? '—' : f1(r.pct) + ' %'}</td><td>${r.pct == null ? '—' : f1(r.pct * wc)}</td><td>${r.esAG ? 'Req ' + r.agAt + '/' + r.agTot + ' atend.' : r.n}</td><td>${r.esAG ? '—' : r.mins}</td><td>${r.esAG ? '—' : (r.n ? f1(r.prom) : '—')}</td><td>${f1(r.pts)}${r.esAG ? ' <span title="Cumplimiento de requerimientos de áreas generales (todos los del tablero)">🏢</span>' : ''}</td><td>${f1(r.pts * wp)}</td><td><b>${r.fin == null ? '—' : f1(r.fin)}</b></td><td>${badge(clasFin(r.fin))}</td><td>${r.pendientes ? `<span class="badge k-no">${r.pendientes}</span>` : '0'}</td></tr>`; });
  const e = equipo(m);
  h += `<tr class="tot"><td class="l">PROMEDIO TOTAL DEL EQUIPO</td><td></td><td>${e.prom == null ? '—' : f1(e.prom) + ' %'}</td><td></td><td>${e.paros}</td><td>${e.mins}</td><td>${e.paros ? f1(e.mins / e.paros) : '—'}</td><td></td><td></td><td style="font-size:15px">${e.finProm == null ? '—' : f1(e.finProm)}</td><td>${badge(clasFin(e.finProm))}</td><td>${e.pend}</td></tr>`;
  $('#tCal').innerHTML = h;
@@ -837,7 +837,7 @@ async function syncAG(k) {
   try {
     const q = await firebase.firestore().collection('apps/paros/ag').get();
     let tot = 0, at = 0;
-    q.docs.forEach(d => { const r = d.data() || {}; if (r.cat !== 'AG' || r.prueba) return; if (String(r.t0 || '').slice(0, 7) !== k) return; tot++; if (['terminada', 'cerrada'].includes(r.estado)) at++; });
+    q.docs.forEach(d => { const r = d.data() || {}; if (r.prueba) return; if (String(r.t0 || '').slice(0, 7) !== k) return; tot++; if (['terminada', 'cerrada'].includes(r.estado)) at++; });   // TODOS los requerimientos del tablero (no solo categoría AG)
     const pct = tot ? Math.round(at / tot * 100) : null, m = M(k), prev = m.agCumpl || {};
     AG_SYNC.k = k; AG_SYNC.t = Date.now();
     if (prev.at !== at || prev.tot !== tot || prev.pct !== pct) { m.agCumpl = { at, tot, pct }; guardar(); _renderBase(); }
