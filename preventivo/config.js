@@ -19,6 +19,10 @@ window.LI_PERSONAL_INICIAL = {
 /* Qué hoja de instrucciones usa cada equipo del plan. Se revisa en orden: gana la primera regla que coincide
  * con el nombre del equipo (o con su categoría). Se puede cambiar en Configuración → Hojas por equipo. */
 window.PM_REGLAS = [
+  ['etiquetadora', '', 'MTA-ETIQUETADORA KDT KHA-1410T'],
+  ['mesa de retorno', '', 'MTA-MESA DE RETORNO KDT KHF-530A'],
+  ['enchapadora kdt', '', 'MTA-ENCHAPADORA KDT KB-399R'],
+  ['cnc kdt', '', 'MTA-CNC KDT NESTING N3410D'],
   ['extractor|colector', '', 'EA-COLECTORES DE POLVO'],
   ['compresor', '', 'EA-COMPRESORES DE TORNILLO'],
   ['secador', '', 'EA-SECADORES DE AIRE'],
