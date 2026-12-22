@@ -435,6 +435,14 @@ function fichaPublicaHTML(e) {
   const d = document.createElement('div'); d.innerHTML = fichaHTML(e, true);
   d.querySelectorAll('.acciones, .cab .x, button, input').forEach(x => x.remove());
   d.querySelectorAll('[data-ed]').forEach(x => x.removeAttribute('data-ed'));
+  // En la ficha pública del QR se pueden abrir los manuales con enlace (GitHub Pages); los de pedazos siguen solo en la app.
+  d.querySelectorAll('.man[data-url]').forEach(fila => {
+    const url = fila.getAttribute('data-url'); if (!url) return;
+    const a = document.createElement('a'); a.className = 'btn sm pri'; a.href = url; a.target = '_blank'; a.rel = 'noopener'; a.textContent = '👁 Ver';
+    (fila.querySelector('.ma') || fila).appendChild(a);
+    const b = document.createElement('a'); b.className = 'btn sm'; b.href = url; b.target = '_blank'; b.rel = 'noopener'; b.setAttribute('download', ''); b.title = 'Descargar'; b.textContent = '⬇';
+    (fila.querySelector('.ma') || fila).appendChild(b);
+  });
   const h = d.querySelector('#fHist'); if (h) h.innerHTML = historialHTML(e);
   return d.innerHTML;
 }
@@ -1061,7 +1069,8 @@ async function verPdf(e) {
 }
 
 // ===================== manuales PDF por equipo =====================
-// En la nube: man/<id>_<n> (pedazos de ~700 KB en base64, solo personal dado de alta). En la tableta: caché IndexedDB 'manuales'.
+// En la nube: man/<id>_<n> (pedazos de ~700 KB en base64, solo personal dado de alta)
+// o enlace directo m.url (PDF publicado en GitHub Pages). En la tableta: caché IndexedDB 'manuales'.
 // Respaldo en la PC: BASE DE DATOS PLANTA\MANUALES\<CAT - categoría>\<CLAVE - equipo>\archivo.pdf (botón Sincronizar en Configuración).
 const MAN_TIPOS = { elec: '⚡ Diagrama eléctrico', desp: '🔩 Despiece / refacciones', oper: '📗 Operación y mantenimiento', otro: '📄 Otro' };
 const MAN_TROZO = 700 * 1024, MAN_MAX = 60 * 1024 * 1024;
@@ -1070,10 +1079,12 @@ function aB64(u8) { let s = ''; for (let i = 0; i < u8.length; i += 32768) s += 
 function deB64(b) { const s = atob(b), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u; }
 const tamTxt = kb => kb >= 1024 ? (kb / 1024).toFixed(1) + ' MB' : Math.round(kb) + ' KB';
 function tipoManual(txt) { const t = norm(txt); return /electr|diagrama|esquema|unifilar|wiring|schem/.test(t) ? 'elec' : /despiece|partes|parts|refacc|spare|explosi/.test(t) ? 'desp' : /manual|operac|manten|usuario|instruc|service|servicio/.test(t) ? 'oper' : 'otro'; }
+function urlManual(m) { const u = String((m && m.url) || '').trim(); return /^https?:\/\//i.test(u) ? u : ''; }
+function abrirUrlManual(url) { try { window.open(url, '_blank', 'noopener'); } catch (x) {} }
 function manualesHTML(e, ed) {
   const M = e.man || [];
   if (!M.length) return '<p class="muted small">Sin manuales. Sube el PDF del diagrama eléctrico, el despiece o el manual de operación para que cualquier técnico lo consulte desde la tableta.</p>';
-  return '<div class="mans">' + M.map(m => '<div class="man"><span class="mi">' + (MAN_TIPOS[m.tipo] || MAN_TIPOS.otro).split(' ')[0] + '</span><div class="mt"><b>' + esc(m.nom) + '</b><span>' + esc((MAN_TIPOS[m.tipo] || MAN_TIPOS.otro).replace(/^\S+\s/, '')) + ' · ' + tamTxt(m.kb) + ' · ' + esc(horaTxt(m.t).split(' ')[0] || '') + '</span></div>' +
+  return '<div class="mans">' + M.map(m => '<div class="man"' + (urlManual(m) ? ' data-url="' + esc(urlManual(m)) + '"' : '') + '><span class="mi">' + (MAN_TIPOS[m.tipo] || MAN_TIPOS.otro).split(' ')[0] + '</span><div class="mt"><b>' + esc(m.nom) + '</b><span>' + esc((MAN_TIPOS[m.tipo] || MAN_TIPOS.otro).replace(/^\S+\s/, '')) + ' · ' + tamTxt(m.kb) + ' · ' + esc(horaTxt(m.t).split(' ')[0] || '') + '</span></div>' +
     '<div class="ma"><button class="btn sm pri" data-man="' + m.id + '" data-acc="ver">👁 Ver</button><button class="btn sm" data-man="' + m.id + '" data-acc="des" title="Descargar">⬇</button>' + (ed ? '<button class="btn sm peligro" data-man="' + m.id + '" data-acc="del" title="Quitar">🗑</button>' : '') + '</div></div>').join('') + '</div>';
 }
 async function subirManual(e, file, tipo, nom, quieto) {
@@ -1090,20 +1101,41 @@ async function subirManual(e, file, tipo, nom, quieto) {
 async function bajarManual(m, prog) {
   if (MAN_BLOBS[m.id]) return MAN_BLOBS[m.id];
   let b = await IDB.get('manuales', m.id);
-  if (!b) { let hechos = 0;
-    const partes = await Promise.all(Array.from({ length: m.pz }, (_, i) => DB.doc('man/' + m.id + '_' + i).get().then(s => { if (!s.exists) throw new Error('Falta una parte del manual en la nube'); hechos++; if (prog) prog(hechos / m.pz); return deB64(s.data().d); })));
-    b = new Blob(partes, { type: 'application/pdf' }); IDB.set('manuales', m.id, b); }
+  if (!b) {
+    const url = urlManual(m);
+    if (url) {
+      try {
+        if (prog) prog(0);
+        const r = await fetch(url);
+        if (!r.ok) throw new Error('No se pudo bajar el manual (' + r.status + ')');
+        b = new Blob([await r.arrayBuffer()], { type: 'application/pdf' });
+        if (prog) prog(1);
+        IDB.set('manuales', m.id, b);
+      } catch (x) {
+        throw new Error('No se pudo cargar el PDF desde el enlace');
+      }
+    } else {
+      let hechos = 0;
+      const partes = await Promise.all(Array.from({ length: m.pz }, (_, i) => DB.doc('man/' + m.id + '_' + i).get().then(s => { if (!s.exists) throw new Error('Falta una parte del manual en la nube'); hechos++; if (prog) prog(hechos / m.pz); return deB64(s.data().d); })));
+      b = new Blob(partes, { type: 'application/pdf' }); IDB.set('manuales', m.id, b);
+    }
+  }
   return MAN_BLOBS[m.id] = b;
 }
 const archivoManual = m => /\.pdf$/i.test(m.arch || '') ? m.arch : String(m.nom || 'manual').replace(/[\\/:*?"<>|]/g, '') + '.pdf';
 async function descargarManual(m) {
   try { const b = await bajarManual(m, p => toast('⏳ Bajando ' + Math.round(p * 100) + ' %', 900)); const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = archivoManual(m); document.body.appendChild(a); a.click(); a.remove(); }
-  catch (x) { toast('⚠ ' + (x.message || x)); }
+  catch (x) {
+    const url = urlManual(m);
+    if (url) { abrirUrlManual(url); toast('Se abrió el manual en una pestaña nueva'); return; }
+    toast('⚠ ' + (x.message || x));
+  }
 }
 async function borrarManual(e, m) {
   if (!(await confirmarApp({ titulo: 'Confirmar', texto: '¿Quitar el manual "' + m.nom + '" de ' + e.clave + '?\n(El respaldo de la carpeta de la PC no se borra.)' }))) return;
   await guardarCampos(e, { man: (e.man || []).filter(x => x.id !== m.id) }, 'Quitar manual');
-  for (let i = 0; i < (m.pz || 0); i++) DB.doc('man/' + m.id + '_' + i).delete().catch(() => {});
+  // Manual por enlace (GitHub Pages): pz es 0 o no viene; no hay pedazos en apps/equipos/man.
+  if (!(urlManual(m) && !(m.pz > 0))) for (let i = 0; i < (m.pz || 0); i++) DB.doc('man/' + m.id + '_' + i).delete().catch(() => {});
   pintarFicha(D.eq[e.id] || e, true);
 }
 function formManual(e) {
@@ -1134,8 +1166,11 @@ async function verManual(e, m) {
     pdf = await Promise.race([pdfjsLib.getDocument({ data: new Uint8Array(await b.arrayBuffer()) }).promise, new Promise((_, no) => setTimeout(() => no(new Error('El visor tardó demasiado')), 25000))]);
   } catch (x) {
     const h = $('#vHoja'); if (!h) return;
-    const b = MAN_BLOBS[m.id];
-    h.innerHTML = b ? '<iframe title="Manual" src="' + URL.createObjectURL(b) + '" style="width:100%;height:100%;border:0;background:#fff"></iframe>' : '<p style="color:#fff">No se pudo abrir: ' + esc(x.message || x) + '</p>'; return;
+    const b = MAN_BLOBS[m.id], url = urlManual(m);
+    if (url && !b) abrirUrlManual(url);
+    h.innerHTML = b ? '<iframe title="Manual" src="' + URL.createObjectURL(b) + '" style="width:100%;height:100%;border:0;background:#fff"></iframe>'
+      : url ? '<iframe title="Manual" src="' + esc(url) + '" style="width:100%;height:100%;border:0;background:#fff"></iframe><p style="color:#fff">Si no se ve el PDF, ábrelo en la pestaña nueva.</p>'
+      : '<p style="color:#fff">No se pudo abrir: ' + esc(x.message || x) + '</p>'; return;
   }
   if (!$('#vHoja')) return;
   $('#vTot').textContent = pdf.numPages; $('#vPag').max = pdf.numPages;

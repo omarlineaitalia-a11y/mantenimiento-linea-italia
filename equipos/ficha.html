@@ -107,6 +107,11 @@ async function completa() {
   m.querySelectorAll('[data-ver]').forEach(v => v.onclick = () => { const i = v.querySelector('img'); if (!i || !i.src) return;
     const z = document.createElement('div'); z.style.cssText = 'position:fixed;inset:0;z-index:999;background:rgba(9,20,34,.9);display:grid;place-items:center;padding:10px;cursor:zoom-out';
     z.innerHTML = '<img src="' + i.src + '" style="max-width:100%;max-height:100%;border-radius:10px">'; z.onclick = () => z.remove(); document.body.appendChild(z); });
+  m.querySelectorAll('.man[data-url]').forEach(fila => {
+    const url = fila.getAttribute('data-url'); if (!url || !/^https?:\/\//i.test(url)) return;
+    fila.style.cursor = 'pointer'; fila.title = 'Abrir manual';
+    fila.onclick = ev => { if (ev.target.closest('a,button')) return; window.open(url, '_blank', 'noopener'); };
+  });
 }
 function arrancar() { pintar(); completa(); }
 arrancar(); addEventListener('hashchange', arrancar);
